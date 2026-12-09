@@ -2,6 +2,7 @@
 // clean data for web/builder/. Read-only. Staff only (any active staff member).
 //   { kind: "proposal", number: 5354 }
 //   { kind: "invoice",  number: 9499 }
+//   { kind: "changeorder", number: 4282, original?: 4100 }  (original = the job it changes, if Aspire doesn't link it)
 //   add  debug: true  (admins only) to also get Aspire's raw rows. Use it on the first live
 //   run to confirm field names; everything Aspire-specific is in the pick() lists below.
 import { cors, fail, json, callerEmail, staffFor } from "../_shared/util.ts";
@@ -196,6 +197,51 @@ async function invoice(number: number, debug: boolean) {
   };
 }
 
+// A change order is its own opportunity in Aspire. We show it like a proposal, plus where it
+// sits against the original job: original amount, earlier approved changes, this change, new total.
+const MASTER_KEYS = ["MasterOpportunityID", "ParentOpportunityID", "OriginalOpportunityID", "ChangeOrderOpportunityID"];
+const oppAmount = (o: Row | null) => n(pick(o, "WonDollars", "EstimatedDollars", "OpportunityEstimatedDollars", "EstimateDollars"));
+
+async function changeOrder(number: number, original: number, debug: boolean) {
+  const p = await proposal(number, debug);
+  if (!p) return null;
+  const me = await one("Opportunities", `OpportunityID eq ${p.id}`);
+  let masterId = n(pick(me, ...MASTER_KEYS));
+  let master: Row | null = null;
+  if (original) master = await one("Opportunities", `OpportunityNumber eq ${original}`).catch(() => null);
+  else if (masterId && masterId !== p.id) master = await one("Opportunities", `OpportunityID eq ${masterId}`).catch(() => null);
+  if (master) masterId = n(master.OpportunityID);
+
+  let originalAmount = oppAmount(master);
+  if (master && !originalAmount) {
+    const sv = await services(masterId).catch(() => ({ list: [] as { amount: number; optional: boolean }[] }));
+    originalAmount = sv.list.filter((x) => !x.optional).reduce((a, x) => a + x.amount, 0);
+  }
+
+  // Earlier approved change orders on the same job (only if Aspire links them).
+  let previous = 0, previousCount = 0;
+  if (master) {
+    for (const key of MASTER_KEYS) {
+      const rows = await aspireGet<Row>("Opportunities", { filter: `${key} eq ${masterId}` }).catch(() => null);
+      if (!rows) continue;
+      for (const r of rows) {
+        const id = n(r.OpportunityID);
+        if (id === p.id || id === masterId || id > p.id) continue;
+        if (!/won|complete/i.test(s(pick(r, "OpportunityStatusName")))) continue;
+        previous += oppAmount(r); previousCount++;
+      }
+      break;
+    }
+  }
+  return {
+    ...p,
+    kind: "changeorder",
+    original: master ? { id: masterId, number: s(pick(master, "OpportunityNumber")), name: s(pick(master, "OpportunityName")), amount: originalAmount } : null,
+    previous, previousCount,
+    raw: debug ? { ...(p.raw ?? {}), master } : undefined,
+  };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors(req) });
   const email = await callerEmail(req);
@@ -209,9 +255,13 @@ Deno.serve(async (req) => {
   const debug = Boolean(b.debug) && me.role === "admin";
 
   try {
-    const doc = b.kind === "invoice" ? await invoice(number, debug) : b.kind === "proposal" ? await proposal(number, debug) : undefined;
+    const original = Math.trunc(n(b.original));
+    const doc = b.kind === "invoice" ? await invoice(number, debug)
+      : b.kind === "proposal" ? await proposal(number, debug)
+      : b.kind === "changeorder" ? await changeOrder(number, original, debug)
+      : undefined;
     if (doc === undefined) return fail(req, "Unknown document type.");
-    if (!doc) return fail(req, `Aspire has no ${b.kind} #${number}.`, 404);
+    if (!doc) return fail(req, `Aspire has no ${b.kind === "changeorder" ? "change order (opportunity)" : b.kind} #${number}.`, 404);
     return json(req, doc);
   } catch (e) {
     console.error("doc-builder", b.kind, number, e);

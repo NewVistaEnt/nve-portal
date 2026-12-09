@@ -2,18 +2,21 @@
 // Data comes from the doc-builder function; client setups live in doc_presets; wording in app_settings (doc_*).
 (function () {
   var $ = NV.$, esc = NV.esc, sb = NV.sb, app = $("#app");
-  var me = null, staff = [], brands = [], intro = "", terms = "";
+  var me = null, staff = [], brands = [], intro = "", terms = "", coText = "";
+  var CO_DEFAULT = "By signing below, the Client authorizes this change to the original agreement. The scope and price above are added to the work already agreed; all other terms of the original agreement stay the same. Work on this change begins once New Vista receives this signed approval.";
   var S = { type: "invoice", style: "corp", on: {}, doc: null, preset: null, loading: false, error: "" };
 
-  var TYPES = [["invoice", "Invoice"], ["proposal", "Proposal"], ["workorder", "Work Order", 1], ["statement", "Statement", 1]];
+  var TYPES = [["invoice", "Invoice"], ["proposal", "Proposal"], ["changeorder", "Change Order"], ["workorder", "Work Order", 1]];
   var STYLES = [["corp", "Corporate", "Black & white, prints clean"], ["res", "Residential", "Brand color, warmer"]];
   var SECS = {
     invoice: [["detail", "Line-item detail", "Off = one line per job"], ["notes", "Job descriptions", ""], ["po", "PO number", "Hidden when Aspire has none"], ["property", "Service property", ""], ["termsrep", "Terms & sales rep", ""], ["greet", "Thank-you note", "A short line above the items"], ["remit", "Remit-to address", ""]],
+    changeorder: [["reason", "Description", "The change\u2019s write-up from Aspire"], ["scope", "Scope details", "Each service\u2019s description"], ["items", "Item pricing", "Qty, rate and amount per item"], ["summary", "Contract summary", "Original, earlier changes, this change, new total"], ["approval", "Approval & signature", ""]],
     proposal: [["cover", "Cover page", ""], ["intro", "Intro", ""], ["scope", "Scope details", "Each service's description"], ["items", "Item pricing", "Qty, rate and amount per item"], ["totals", "Totals", ""], ["terms", "Terms & conditions", ""], ["sig", "Signature block", ""]],
   };
   var DEF = {
     invoice: { corp: ["notes", "po", "property", "termsrep", "remit"], res: ["detail", "notes", "po", "property", "termsrep", "greet", "remit"] },
     proposal: { corp: ["cover", "intro", "scope", "totals", "terms", "sig"], res: ["cover", "intro", "scope", "totals", "terms", "sig"] },
+    changeorder: { corp: ["reason", "scope", "summary", "approval"], res: ["reason", "scope", "summary", "approval"] },
   };
   var FALLBACK_BRANDS = [
     { key: "nv", match: "New Vista", name: "New Vista", legal: "New Vista Enterprises, Inc.", addr: "7558 Mayfield Road\nChesterland, OH 44026", phone: "(216) 291-1100", email: "ar@newvistaent.com", web: "www.newvistaent.com", color: "#B84A35", tint: "#F7ECE8", logo: "assets/logo/nv-horizontal.svg" },
@@ -55,6 +58,8 @@
     return out + (list ? "</ul>" : "");
   }
 
+  function label() { return { invoice: "an invoice", proposal: "a proposal", changeorder: "a change order" }[S.type]; }
+
   // ---------- start ----------
   async function start() {
     await NV.session({ el: app, title: "Document Builder", text: "Enter your New Vista work email and we'll send you a sign-in link." });
@@ -80,6 +85,7 @@
     var get = function (k) { var x = r.find(function (y) { return y.key === k; }); return x ? x.value : null; };
     brands = get("doc_brands") || FALLBACK_BRANDS;
     intro = get("doc_intro") || "";
+    coText = get("doc_co_terms") || CO_DEFAULT;
     terms = get("doc_terms");
     if (!terms) { try { terms = await (await fetch("terms.txt", { cache: "no-store" })).text(); } catch (e) { terms = ""; } }
   }
@@ -96,7 +102,7 @@
       (me.role === "admin" ? '<button type="button" id="wbtn">Wording</button>' : "") + '<button type="button" id="out">Sign out</button></div></div></header>' +
       '<div class="bshell"><aside class="ctl" aria-label="Build options">' +
       '<div class="step"><h2>1 · Document</h2><div class="types" id="types"></div></div>' +
-      '<div class="step"><h2>2 · Number from Aspire</h2><form class="look" id="look"><input id="num" inputmode="numeric" autocomplete="off" aria-label="Number"><button class="btn go" type="submit">Load</button></form><div id="brandline"></div></div>' +
+      '<div class="step"><h2>2 · Number from Aspire</h2><form class="look" id="look"><input id="num" inputmode="numeric" autocomplete="off" aria-label="Number"><button class="btn go" type="submit">Load</button></form><div class="look" id="origrow" hidden style="margin-top:8px"><input id="orig" inputmode="numeric" autocomplete="off" aria-label="Original job number" placeholder="Original job # (optional)"></div><div id="brandline"></div></div>' +
       '<div class="step"><h2>3 · Style</h2><div class="styles" id="styles"></div></div>' +
       '<div class="step"><h2>4 · Sections</h2><div class="secs" id="secs"></div></div>' +
       '<div class="preset" id="preset"></div>' +
@@ -115,7 +121,7 @@
     var t = e.target.closest("[data-type]"), st = e.target.closest("[data-style]");
     if (t && !t.disabled) {
       if (S.type === t.dataset.type) return;
-      S.type = t.dataset.type; S.doc = null; S.preset = null; S.error = ""; $("#num").value = ""; applyDefaults(); render();
+      S.type = t.dataset.type; S.doc = null; S.preset = null; S.error = ""; $("#num").value = ""; $("#orig").value = ""; applyDefaults(); render();
       history.replaceState(null, "", location.pathname + "?type=" + S.type);
     }
     if (st) { S.style = st.dataset.style; if (!S.preset) applyDefaults(true); render(); }
@@ -140,7 +146,8 @@
     if (!num) return NV.toast("Enter the " + S.type + " number from Aspire.");
     S.loading = true; S.error = ""; S.doc = null; render();
     try {
-      S.doc = await NV.fn("doc-builder", { kind: S.type, number: +num });
+      var orig = S.type === "changeorder" ? $("#orig").value.replace(/\D/g, "") : "";
+      S.doc = await NV.fn("doc-builder", { kind: S.type, number: +num, original: orig ? +orig : undefined });
       var p = await sb.from("doc_presets").select("*").eq("client_key", S.doc.client.key).eq("doc_type", S.type).maybeSingle();
       S.preset = p.data || null;
       if (S.preset) { S.style = S.preset.style; S.on = {}; (S.preset.sections || []).forEach(function (k) { S.on[k] = true; }); }
@@ -155,7 +162,7 @@
     var row = { client_key: d.client.key, doc_type: S.type, client_name: d.client.name || "", style: S.style, sections: Object.keys(S.on).filter(function (k) { return S.on[k]; }), updated_by: me.name, updated_at: new Date().toISOString() };
     var r = await sb.from("doc_presets").upsert(row);
     if (r.error) return NV.toast("Couldn't save: " + r.error.message);
-    S.preset = row; render(); NV.toast("Saved. Anyone who builds " + (S.type === "invoice" ? "an " : "a ") + S.type + " for " + (d.client.name || "this client") + " starts here.");
+    S.preset = row; render(); NV.toast("Saved. Anyone who builds " + label() + " for " + (d.client.name || "this client") + " starts here.");
   }
   async function clearPreset() {
     var d = S.doc; if (!d) return;
@@ -166,7 +173,7 @@
   async function showRaw() {
     var box = $("#rawbox"); box.innerHTML = '<p class="note" style="max-width:816px;margin:0 auto 12px">Loading Aspire’s fields…</p>';
     try {
-      var r = await NV.fn("doc-builder", { kind: S.type, number: +S.doc.number, debug: true });
+      var r = await NV.fn("doc-builder", { kind: S.type, number: +S.doc.number, original: S.doc.original ? +S.doc.original.number : undefined, debug: true });
       box.innerHTML = '<details class="raw" open><summary>Aspire’s raw fields for this ' + esc(S.type) + " (admins only)</summary><pre>" + esc(JSON.stringify(r.raw, null, 2)) + "</pre></details>";
     } catch (e) { box.innerHTML = '<p class="bad" style="max-width:816px;margin:0 auto 12px">' + esc(e.message) + "</p>"; }
   }
@@ -176,11 +183,12 @@
     $("#types").innerHTML = TYPES.map(function (t) {
       return '<button type="button" data-type="' + t[0] + '" aria-pressed="' + (S.type === t[0]) + '"' + (t[2] ? " disabled" : "") + ">" + t[1] + (t[2] ? "<small>Next phase</small>" : "") + "</button>";
     }).join("");
-    $("#num").placeholder = S.type === "invoice" ? "Invoice # e.g. 9499" : "Proposal # e.g. 5354";
+    $("#num").placeholder = S.type === "invoice" ? "Invoice # e.g. 9499" : S.type === "changeorder" ? "Change order # e.g. 4282" : "Proposal # e.g. 5354";
+    $("#origrow").hidden = S.type !== "changeorder";
     var d = S.doc, b = d ? brandFor(d.branch) : null;
     $("#brandline").innerHTML = S.loading ? '<p class="brandline">Pulling it from Aspire…</p>'
       : S.error ? '<p class="bad" style="margin-top:8px">' + esc(S.error) + "</p>"
-      : b ? '<p class="brandline"><span class="dot" style="background:' + esc(b.color) + '"></span>Brand set by the branch: <b>' + esc(b.name) + "</b></p>" : "";
+      : b ? '<p class="brandline"><span class="dot" style="background:' + esc(b.color) + '"></span>Brand set by the branch: <b>' + esc(b.name) + "</b></p>" + (S.type === "changeorder" && !d.original ? '<p class="note" style="margin-top:6px">Aspire didn\u2019t link this to an original job. Add the original job # above and press Load to show the contract summary.</p>' : "") : "";
     $("#styles").innerHTML = STYLES.map(function (s) { return '<button type="button" data-style="' + s[0] + '" aria-pressed="' + (S.style === s[0]) + '">' + s[1] + "<small>" + s[2] + "</small></button>"; }).join("");
     $("#secs").innerHTML = SECS[S.type].map(function (x) {
       return '<label><input type="checkbox" data-sec="' + x[0] + '"' + (S.on[x[0]] ? " checked" : "") + "><span>" + x[1] + (x[2] ? "<small>" + x[2] + "</small>" : "") + "</span></label>";
@@ -188,7 +196,7 @@
     var who = d ? (d.client.name || "this client") : "";
     $("#preset").innerHTML = !d ? "<b>Saved client setups</b>Load a document to see or save this client’s setup."
       : "<b>" + (S.preset ? "Using " + esc(who) + "’s saved setup" : "No saved setup for " + esc(who)) + "</b>" +
-        (S.preset ? "Saved by " + esc(S.preset.updated_by || "the team") + ". Anyone who builds " + (S.type === "invoice" ? "an " : "a ") + S.type + " for them starts here." : "Save this combination so the next person gets it automatically.") +
+        (S.preset ? "Saved by " + esc(S.preset.updated_by || "the team") + ". Anyone who builds " + label() + " for them starts here." : "Save this combination so the next person gets it automatically.") +
         '<div class="acts"><button class="btn small" type="button" id="save">' + (S.preset ? "Update setup" : "Save for this client") + "</button>" + (S.preset ? '<button class="btn small quiet" type="button" id="clear">Clear</button>' : "") + "</div>";
     $("#raw-link").innerHTML = d && me.role === "admin" ? '<button class="btn small quiet" type="button" id="rawbtn">Show Aspire fields</button>' : "";
   }
@@ -264,19 +272,58 @@
     return out;
   }
 
+  function servicesHtml(d) {
+    var on = S.on, out = "", lastGroup = null;
+    d.services.forEach(function (s) {
+      if (s.group && s.group !== lastGroup) { out += '<div class="grp">' + esc(s.group) + "</div>"; lastGroup = s.group; }
+      out += '<div class="svcb"><span>' + esc(s.name) + (s.optional ? '<span class="opt">Optional</span>' : "") + "</span><span>" + money(s.amount) + "</span></div>";
+      if (on.scope && s.description) out += '<div class="rich">' + safeHtml(s.description) + "</div>";
+      if (on.items && s.items.length) {
+        out += '<table class="li" style="margin:6px 0 4px"><tbody>' + s.items.map(function (it) {
+          return '<tr class="it"><td>' + esc(it.name) + '</td><td class="n">' + (it.qty ? esc(+it.qty.toFixed(2)) + " " + esc(it.unit) : "") + '</td><td class="n">' + (it.rate ? money(it.rate) : "") + '</td><td class="n">' + (it.amount ? money(it.amount) : "") + "</td></tr>";
+        }).join("") + "</tbody></table>";
+      }
+    });
+    return out;
+  }
+
+  function changeOrderPage(d, b, res) {
+    var on = S.on, o = d.original, rep = staff.find(function (s) { return d.rep.name && s.name.toLowerCase() === d.rep.name.toLowerCase(); }) || { name: d.rep.name };
+    var place = d.property[0] || d.client.name || "";
+    var meta = '<div class="meta"><b>Change Order #' + esc(d.number) + "</b>" + (d.date ? "<br>" + esc(longDate(d.date)) : "") + (o ? "<br>For job #" + esc(o.number) : "") + "</div>";
+    var summary = "";
+    if (on.summary) {
+      summary = '<div class="tot" style="margin-top:26px;width:360px;border-top:1px solid #cfcbc4;padding-top:10px">' +
+        (o ? "<div><span>Original contract (#" + esc(o.number) + ")</span><span>" + money(o.amount) + "</span></div>" : "") +
+        (o && d.previousCount ? "<div><span>Approved changes to date (" + d.previousCount + ")</span><span>" + money(d.previous) + "</span></div>" : "") +
+        "<div><span>This change</span><span>" + money(d.subtotal) + "</span></div>" +
+        (d.tax ? "<div><span>Estimated tax on this change</span><span>" + money(d.tax) + "</span></div>" : "") +
+        '<div class="due"><span>' + (o ? "Revised contract total" : "Change total") + "</span><span>" + money(o ? o.amount + d.previous + d.total : d.total) + "</span></div></div>";
+    }
+    return '<div class="page ' + (res ? "res" : "corp") + '" style="--b:' + esc(b.color) + ";--bt:" + esc(b.tint) + '">' + header(b, "CHANGE ORDER", res) +
+      '<div style="display:flex;justify-content:flex-end">' + meta + "</div>" +
+      '<div class="grid2"><div><p class="cap">Billing address</p><div class="addr">' + lines(d.bill) + '</div></div><div><p class="cap">Property</p><div class="addr">' + lines(d.property) + "</div>" +
+      (o ? '<div style="margin-top:14px"><p class="cap">Original job</p>#' + esc(o.number) + " \u00b7 " + esc(o.name) + "</div>" : "") + "</div></div>" +
+      '<div class="ptitle">' + esc(d.title) + "</div>" +
+      (on.reason && d.description ? '<div class="rich">' + safeHtml(d.description) + "</div>" : "") +
+      servicesHtml(d) + summary +
+      (on.approval ? '<div class="sigblock terms"><h4>Approval of Change</h4>' + wording(coText) + '<div class="sig"><div><div class="ln"></div>' + esc(rep.name || "") + "<br>" + esc(b.legal) + '<br><br>Date</div><div><div class="ln"></div>' + esc(place) + "<br><br><br>Date</div></div></div>" : "") +
+      '<div class="foot">' + esc(b.legal) + " \u00b7 " + esc(String(b.addr).replace("\n", " \u00b7 ")) + " \u00b7 " + esc(b.phone) + " \u00b7 " + esc(b.web) + "</div></div>";
+  }
+
   function render() {
     controls();
     var d = S.doc, stage = $("#stage");
     $("#rawbox").innerHTML = "";
     if (!d) {
       stage.innerHTML = '<div class="blank" style="width:100%"><h2>' + (S.loading ? "Pulling it from Aspire…" : "Enter a number to start") + "</h2><p>" +
-        (S.type === "invoice" ? "Type the invoice number from Aspire and press Load." : "Type the proposal (opportunity) number from Aspire and press Load.") + "</p></div>";
+        (S.type === "invoice" ? "Type the invoice number from Aspire and press Load." : S.type === "changeorder" ? "Type the change order\u2019s opportunity number from Aspire and press Load. If Aspire doesn\u2019t link it to the original job, add that job\u2019s number too." : "Type the proposal (opportunity) number from Aspire and press Load.") + "</p></div>";
       $("#summary").textContent = ""; fit(); return;
     }
     var b = brandFor(d.branch), res = S.style === "res";
-    stage.innerHTML = S.type === "invoice" ? invoicePage(d, b, res) : proposalPages(d, b, res);
-    $("#summary").textContent = (res ? "Residential " : "Corporate ") + S.type + " · " + b.name + " · " + (d.client.name || "");
-    document.title = (S.type === "invoice" ? "Invoice " : "Proposal ") + d.number + " · " + (d.client.name || "New Vista");
+    stage.innerHTML = S.type === "invoice" ? invoicePage(d, b, res) : S.type === "changeorder" ? changeOrderPage(d, b, res) : proposalPages(d, b, res);
+    $("#summary").textContent = (res ? "Residential " : "Corporate ") + ({ invoice: "invoice", proposal: "proposal", changeorder: "change order" }[S.type]) + " · " + b.name + " · " + (d.client.name || "");
+    document.title = ({ invoice: "Invoice ", proposal: "Proposal ", changeorder: "Change Order " }[S.type]) + d.number + " · " + (d.client.name || "New Vista");
     fit();
   }
 
@@ -290,16 +337,17 @@
   // ---------- wording (admins) ----------
   function openWording() {
     var dlg = document.createElement("dialog"); dlg.className = "wd";
-    dlg.innerHTML = '<form method="dialog" class="card" style="box-shadow:none;border:0"><div class="cardh"><h2>Wording on every proposal</h2><button class="btn small quiet" value="cancel">Close</button></div><div class="cardb">' +
+    dlg.innerHTML = '<form method="dialog" class="card" style="box-shadow:none;border:0"><div class="cardh"><h2>Wording on proposals and change orders</h2><button class="btn small quiet" value="cancel">Close</button></div><div class="cardb">' +
       '<div class="fld"><label for="w-intro">Intro</label><textarea id="w-intro"></textarea></div>' +
-      '<div class="fld"><label for="w-terms">Terms &amp; conditions</label><textarea id="w-terms"></textarea><p class="help">Start a line with “## ” for a heading or “- ” for a bullet. Wrap words in **double stars** to make them bold. A blank line starts a new paragraph.</p></div>' +
+      '<div class="fld"><label for="w-co">Change order approval</label><textarea id="w-co"></textarea></div>' +
+      '<div class="fld"><label for="w-terms">Proposal terms &amp; conditions</label><textarea id="w-terms"></textarea><p class="help">Start a line with “## ” for a heading or “- ” for a bullet. Wrap words in **double stars** to make them bold. A blank line starts a new paragraph.</p></div>' +
       '<div><button class="btn go" type="button" id="w-save">Save wording</button></div></div></form>';
     document.body.appendChild(dlg);
-    $("#w-intro", dlg).value = intro; $("#w-terms", dlg).value = terms;
+    $("#w-intro", dlg).value = intro; $("#w-terms", dlg).value = terms; $("#w-co", dlg).value = coText;
     $("#w-save", dlg).onclick = async function () {
-      var a = await sb.from("app_settings").upsert([{ key: "doc_intro", value: $("#w-intro", dlg).value, updated_at: new Date().toISOString() }, { key: "doc_terms", value: $("#w-terms", dlg).value, updated_at: new Date().toISOString() }]);
+      var a = await sb.from("app_settings").upsert([{ key: "doc_intro", value: $("#w-intro", dlg).value, updated_at: new Date().toISOString() }, { key: "doc_terms", value: $("#w-terms", dlg).value, updated_at: new Date().toISOString() }, { key: "doc_co_terms", value: $("#w-co", dlg).value, updated_at: new Date().toISOString() }]);
       if (a.error) return NV.toast("Couldn't save: " + a.error.message);
-      intro = $("#w-intro", dlg).value; terms = $("#w-terms", dlg).value; dlg.close(); render(); NV.toast("Saved. Every new proposal uses it now.");
+      intro = $("#w-intro", dlg).value; terms = $("#w-terms", dlg).value; coText = $("#w-co", dlg).value; dlg.close(); render(); NV.toast("Saved. Every new document uses it now.");
     };
     dlg.addEventListener("close", function () { dlg.remove(); });
     dlg.showModal();

@@ -6,13 +6,13 @@ One place to make proposals and invoices from Aspire data, in a corporate (black
 
 ## How it works
 
-1. Pick **Invoice** or **Proposal**, type the number from Aspire, press **Load**.
+1. Pick **Invoice**, **Proposal** or **Change Order**, type the number from Aspire, press **Load**. For a change order, the builder finds the original job if Aspire links it; if not, type the original job # in the second box.
 2. The brand (logo, legal name, phone, AR email, colors) comes from the job's **Aspire branch**.
 3. Choose **Corporate** or **Residential**, tick the sections you want.
 4. **Save for this client** remembers the look and sections for that billing company or contact. The next person who builds that client's document starts there.
 5. **Print or save as PDF.** In the print window choose "Save as PDF" to attach it to an email.
 
-Admins also get **Wording** (edit the proposal intro and terms; every new proposal uses it right away) and **Show Aspire fields** (the raw Aspire data behind the document, for checking).
+Admins also get **Wording** (edit the proposal intro and terms, and the change-order approval text; every new proposal uses it right away) and **Show Aspire fields** (the raw Aspire data behind the document, for checking).
 
 ## Files
 
@@ -20,7 +20,7 @@ Admins also get **Wording** (edit the proposal intro and terms; every new propos
 |---|---|
 | Page | `web/builder/` (`index.html`, `builder.js`, `builder.css`, default `terms.txt`) |
 | Aspire lookup | `supabase/functions/doc-builder/index.ts` (read-only, staff only) |
-| Saved client setups, wording, brands | `supabase/migrations/20261209000000_doc_builder.sql` → table `doc_presets`, settings `doc_brands`, `doc_intro`, `doc_terms` |
+| Saved client setups, wording, brands | `supabase/migrations/20261209000000_doc_builder.sql` and `…010000_doc_builder_change_orders.sql` → table `doc_presets`, settings `doc_brands`, `doc_intro`, `doc_terms` |
 | Logos | `web/assets/logo/` (`nv-horizontal.svg`, `ge.png`, `dlc.png`) |
 
 ## Turning it on (about 10 minutes)
@@ -43,5 +43,6 @@ Invoice line items only show amounts when the invoice bills the whole job. For p
 ## Not yet
 
 * Work orders and statements (marked "Next phase" in the page).
+* Change orders: the link to the original job uses Aspire's master/parent opportunity field. If the summary doesn't appear on its own, check **Show Aspire fields** for the field that holds the original job and add it to `MASTER_KEYS` in the function.
 * Sending from the builder and e-signature. For now: save as PDF and email it.
 * Marking a proposal Won in Aspire: Aspire's API doesn't offer that yet; do it in Aspire.
