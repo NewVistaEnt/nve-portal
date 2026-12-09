@@ -78,19 +78,20 @@ async function contactBlock(contactId: unknown, fallbackName = "") {
 // Services and their line items on an opportunity, in Aspire's order.
 async function services(oppId: number) {
   const svcs = await aspireGet<Row>("OpportunityServices", { filter: `OpportunityID eq ${oppId}` });
-  // Line items (plants, materials, labor). Ask by job first; if Aspire won't filter that way,
-  // ask one service at a time. Errors are kept so the admin check can show them.
+  // Line items (plants, materials, labor). Items link to a service, not the job, so ask a few
+  // services at a time; if Aspire rejects the combined filter, ask one service at a time.
+  // Errors are kept so the admin check can show them.
   const items: Row[] = [];
   const itemErrors: string[] = [];
-  const byJob = await aspireGet<Row>("OpportunityServiceItems", { filter: `OpportunityID eq ${oppId}` })
-    .catch((e) => { itemErrors.push(`by job: ${String(e).slice(0, 200)}`); return null; });
-  if (byJob && byJob.length) items.push(...byJob);
-  else {
-    for (const x of svcs) {
-      const id = n(x.OpportunityServiceID);
-      const r = await aspireGet<Row>("OpportunityServiceItems", { filter: `OpportunityServiceID eq ${id}` })
+  for (let i = 0; i < svcs.length; i += 10) {
+    const batch = svcs.slice(i, i + 10).map((x) => n(x.OpportunityServiceID));
+    const r = await aspireGet<Row>("OpportunityServiceItems", { filter: batch.map((id) => `OpportunityServiceID eq ${id}`).join(" or ") })
+      .catch(() => null);
+    if (r) { items.push(...r); continue; }
+    for (const id of batch) {
+      const one = await aspireGet<Row>("OpportunityServiceItems", { filter: `OpportunityServiceID eq ${id}` })
         .catch((e) => { itemErrors.push(`service ${id}: ${String(e).slice(0, 200)}`); return [] as Row[]; });
-      items.push(...r);
+      items.push(...one);
     }
   }
   const out = svcs.map((x) => {
