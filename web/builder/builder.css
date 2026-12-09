@@ -130,3 +130,7 @@ ul.addl{list-style:none;margin:8px 0 0;padding:0}
 ul.addl li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
 ul.addl small{display:block;font-size:12px;color:var(--faint)}
 #adds .fld{margin-top:4px}#adds .fld input,#adds .fld select{padding:9px 11px;width:100%;height:auto}
+.diag{max-width:816px;margin:0 auto 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:12.5px;overflow-x:auto}
+.diag p{margin:6px 0}
+.diag table{font-size:12px;margin-top:6px}
+.diag td,.diag th{padding:4px 8px 4px 0}
