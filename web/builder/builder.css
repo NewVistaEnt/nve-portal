@@ -78,7 +78,7 @@ tr.sep td{border-bottom:1px solid #cfcbc4;padding:6px 0 0}
 .res.cover .what{color:var(--b)}
 .cover .pm{margin-top:28px;font-size:14px}
 .cover .prep{margin-top:70px;font-size:14px;line-height:1.6}
-.cover .clogo{margin-top:auto;height:62px;max-width:220px;object-fit:contain;align-self:center}
+.cover .clogo{margin-top:auto;height:90px;max-width:320px;object-fit:contain;align-self:center}
 .ptitle{font:700 19px/1.2 Arial,sans-serif;text-align:center;margin:28px 0 12px}
 .rich p{margin:0 0 9px}.rich ul,.rich ol{margin:4px 0 8px 18px;padding:0}
 .svcb{display:flex;justify-content:space-between;gap:16px;font-weight:700;font-size:14px;margin:24px 0 6px}
