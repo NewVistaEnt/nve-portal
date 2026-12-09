@@ -8,7 +8,7 @@ One place to make proposals and invoices from Aspire data, in a corporate (black
 
 1. Pick **Invoice**, **Proposal** or **Change Order**, type the number from Aspire, press **Load**. For a change order, the builder finds the original job if Aspire links it; if not, type the original job # in the second box.
 2. The brand (logo, legal name, phone, AR email, colors) comes from the job's **Aspire branch**.
-3. Choose **Corporate** or **Residential**, tick the sections you want.
+3. Choose **Corporate** or **Residential**, tick the sections you want. **More sections** opens extras: account aging, work dates, contract number, tax breakdown, client phone and email, optional add-ons with initials, estimated dates, project manager, and a personal note for that copy only. If Aspire has nothing for an extra on that job, the box says so.
 4. **Save for this client** remembers the look and sections for that billing company or contact. The next person who builds that client's document starts there.
 5. **Print or save as PDF.** In the print window choose "Save as PDF" to attach it to an email.
 

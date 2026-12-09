@@ -59,7 +59,7 @@ async function propertyBlock(propertyId: unknown) {
 }
 
 async function contactBlock(contactId: unknown, fallbackName = "") {
-  if (!contactId) return { row: null, key: "", name: fallbackName, company: "", lines: fallbackName ? [fallbackName] : [] };
+  if (!contactId) return { row: null, key: "", name: fallbackName, company: "", email: "", phone: "", lines: fallbackName ? [fallbackName] : [] };
   const c = await one("Contacts", `ContactID eq ${n(contactId)}`).catch(() => null);
   const name = [s(pick(c, "FirstName")), s(pick(c, "LastName"))].filter(Boolean).join(" ") || fallbackName;
   const company = s(pick(c, "CompanyName"));
@@ -69,6 +69,8 @@ async function contactBlock(contactId: unknown, fallbackName = "") {
     row: c,
     key: companyId ? `company:${companyId}` : `contact:${contactId}`,
     name, company,
+    email: s(pick(c, "Email", "EmailAddress")),
+    phone: s(pick(c, "MobilePhone", "OfficePhone", "HomePhone", "Phone")),
     lines: [name, company && company !== name ? company : "", ...addr].filter(Boolean),
   };
 }
@@ -127,6 +129,11 @@ async function proposal(number: number, debug: boolean) {
     branch: s(pick(o, "BranchName")),
     date: day(pick(o, "ProposedDate", "OpportunityProposedDate", "CreatedDateTime", "CreatedDate")),
     rep: { name: s(pick(o, "SalesRepContactName")), title: "", email: "" },
+    pm: s(pick(o, "OperationsManagerContactName", "ProjectManagerContactName")),
+    start: day(pick(o, "StartDate", "EstimatedStartDate", "AnticipatedStartDate")),
+    end: day(pick(o, "EndDate", "EstimatedEndDate", "EstimatedCompletionDate")),
+    contract: s(pick(o, "CustomerContractNumber", "ContractNumber")),
+    contact: { email: bill.email, phone: bill.phone },
     client: { key: bill.key || `property:${o.PropertyID}`, name: bill.company || bill.name || s(pick(o, "PropertyName")) },
     bill: bill.lines,
     property: prop.lines,
@@ -161,10 +168,14 @@ async function invoice(number: number, debug: boolean) {
     const billed = revenues.filter((r) => n(pick(r, "OpportunityID", "InvoiceOpportunityID")) === id).reduce((a, r) => a + n(r.Amount), 0)
       || n(pick(links.find((l) => n(pick(l, "OpportunityID")) === id), "Amount", "InvoiceAmount"));
     const svc = await services(id).catch(() => ({ list: [], raw: {} }));
+    const tickets = await aspireGet<Row>("WorkTickets", { filter: `OpportunityID eq ${id}` }).catch(() => [] as Row[]);
+    const done = tickets.map((t) => day(pick(t, "CompleteDate", "CompletedDate"))).filter(Boolean).sort() as string[];
     jobs.push({
       id, number: s(pick(o, "OpportunityNumber")), name: s(pick(o, "OpportunityName")),
       description: cleanHtml(pick(o, "InvoiceDescription", "ProposalDescription1")),
       po: s(pick(o, "CustomerPONumber", "PONumber", "CustomerPurchaseOrderNumber")),
+      contract: s(pick(o, "CustomerContractNumber", "ContractNumber")),
+      worked: done.length ? { from: done[0], to: done[done.length - 1] } : null,
       amount: billed,
       services: svc.list.map((x) => ({ name: x.name, amount: x.amount, items: x.items })),
     });
@@ -175,6 +186,26 @@ async function invoice(number: number, debug: boolean) {
     contactBlock(pick(inv, "BillingContactID") ?? pick(first, "BillingContactID"), s(pick(first, "BillingContactName"))),
   ]);
   const tax = taxes.reduce((a, t) => a + n(pick(t, "TaxAmount", "Amount", "InvoiceTaxAmount")), 0);
+  const taxLines = taxes.map((t) => ({ name: s(pick(t, "TaxJurisdictionName", "TaxEntityName", "TaxName", "TaxDescription")) || "Sales tax", amount: n(pick(t, "TaxAmount", "Amount", "InvoiceTaxAmount")) })).filter((t) => t.amount);
+
+  // Open balance on this property by age (days past due), from Aspire's open invoices.
+  let aging: Record<string, number> | null = null;
+  const propId = pick(inv, "PropertyID") ?? pick(first, "PropertyID");
+  if (propId) {
+    const open = await aspireGet<Row>("Invoices", { filter: `PropertyID eq ${n(propId)}` }).catch(() => null);
+    if (open) {
+      aging = { current: 0, d30: 0, d60: 0, d90: 0, over90: 0 };
+      const today = Date.now();
+      for (const r of open) {
+        const left = n(pick(r, "AmountRemaining", "BalanceDue"));
+        if (left <= 0 || r.InvoiceVoid === true) continue;
+        const due = day(pick(r, "DueDate", "InvoiceDueDate", "InvoiceDate"));
+        const late = due ? Math.floor((today - new Date(due + "T12:00:00").getTime()) / 86400000) : 0;
+        const k = late <= 0 ? "current" : late <= 30 ? "d30" : late <= 60 ? "d60" : late <= 90 ? "d90" : "over90";
+        aging[k] += left;
+      }
+    }
+  }
   const amount = n(inv.Amount);
   const remaining = inv.AmountRemaining != null ? n(inv.AmountRemaining) : amount;
   return {
@@ -187,6 +218,9 @@ async function invoice(number: number, debug: boolean) {
     terms: s(pick(inv, "PaymentTermsName", "InvoicePaymentTerms", "PaymentTerms") ?? pick(first, "PaymentTermsName")),
     rep: s(pick(first, "SalesRepContactName")),
     po: [...new Set(jobs.map((j) => j.po).filter(Boolean))].join(", "),
+    contract: [...new Set(jobs.map((j) => j.contract).filter(Boolean))].join(", "),
+    contact: { email: bill.email, phone: bill.phone },
+    taxLines, aging,
     client: { key: bill.key || `property:${pick(first, "PropertyID")}`, name: bill.company || bill.name },
     bill: bill.lines,
     property: prop.lines,

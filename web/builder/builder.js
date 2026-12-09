@@ -4,7 +4,7 @@
   var $ = NV.$, esc = NV.esc, sb = NV.sb, app = $("#app");
   var me = null, staff = [], brands = [], intro = "", terms = "", coText = "";
   var CO_DEFAULT = "By signing below, the Client authorizes this change to the original agreement. The scope and price above are added to the work already agreed; all other terms of the original agreement stay the same. Work on this change begins once New Vista receives this signed approval.";
-  var S = { type: "invoice", style: "corp", on: {}, doc: null, preset: null, loading: false, error: "" };
+  var S = { type: "invoice", style: "corp", on: {}, doc: null, preset: null, loading: false, error: "", note: "", moreOpen: false };
 
   var TYPES = [["invoice", "Invoice"], ["proposal", "Proposal"], ["changeorder", "Change Order"], ["workorder", "Work Order", 1]];
   var STYLES = [["corp", "Corporate", "Black & white, prints clean"], ["res", "Residential", "Brand color, warmer"]];
@@ -13,9 +13,15 @@
     changeorder: [["reason", "Description", "The change\u2019s write-up from Aspire"], ["scope", "Scope details", "Each service\u2019s description"], ["items", "Item pricing", "Qty, rate and amount per item"], ["summary", "Contract summary", "Original, earlier changes, this change, new total"], ["approval", "Approval & signature", ""]],
     proposal: [["cover", "Cover page", ""], ["intro", "Intro", ""], ["scope", "Scope details", "Each service's description"], ["items", "Item pricing", "Qty, rate and amount per item"], ["totals", "Totals", ""], ["terms", "Terms & conditions", ""], ["sig", "Signature block", ""]],
   };
+  // Extra sections, tucked under "More sections" so the main list stays short.
+  var MORE = {
+    invoice: [["aging", "Account aging", "Open balance on this property by age"], ["worked", "Work dates", "When each job\u2019s work was completed"], ["contract", "Contract number", ""], ["taxlines", "Tax breakdown", "Each tax on its own line"], ["contact", "Client phone & email", "Under the bill-to"], ["note", "Personal note", "A line you type for this copy only"]],
+    proposal: [["optional", "Optional add-ons", "Optional services with an initials line"], ["dates", "Estimated dates", "Start and finish from Aspire"], ["pm", "Project manager", "Shown with the sales rep"], ["contract", "Contract number", ""], ["contact", "Client phone & email", "Under the billing address"], ["note", "Personal note", "A line you type for this copy only"]],
+    changeorder: [["dates", "Schedule", "Start and finish for this change"], ["pm", "Project manager", ""], ["contact", "Client phone & email", ""], ["note", "Personal note", "A line you type for this copy only"]],
+  };
   var DEF = {
     invoice: { corp: ["notes", "po", "property", "termsrep", "remit"], res: ["detail", "notes", "po", "property", "termsrep", "greet", "remit"] },
-    proposal: { corp: ["cover", "intro", "scope", "totals", "terms", "sig"], res: ["cover", "intro", "scope", "totals", "terms", "sig"] },
+    proposal: { corp: ["cover", "intro", "scope", "totals", "terms", "sig", "optional"], res: ["cover", "intro", "scope", "totals", "terms", "sig", "optional"] },
     changeorder: { corp: ["reason", "scope", "summary", "approval"], res: ["reason", "scope", "summary", "approval"] },
   };
   var FALLBACK_BRANDS = [
@@ -114,6 +120,7 @@
     $("#print").onclick = function () { if (!S.doc) return NV.toast("Load a document first."); window.print(); };
     app.addEventListener("click", onClick);
     app.addEventListener("change", onChange);
+    app.addEventListener("input", function (e) { if (e.target.id === "note") { S.note = e.target.value; paper(); } });
     new ResizeObserver(fit).observe($("#scaler"));
   }
 
@@ -121,7 +128,7 @@
     var t = e.target.closest("[data-type]"), st = e.target.closest("[data-style]");
     if (t && !t.disabled) {
       if (S.type === t.dataset.type) return;
-      S.type = t.dataset.type; S.doc = null; S.preset = null; S.error = ""; $("#num").value = ""; $("#orig").value = ""; applyDefaults(); render();
+      S.type = t.dataset.type; S.doc = null; S.preset = null; S.error = ""; S.note = ""; $("#num").value = ""; $("#orig").value = ""; applyDefaults(); render();
       history.replaceState(null, "", location.pathname + "?type=" + S.type);
     }
     if (st) { S.style = st.dataset.style; if (!S.preset) applyDefaults(true); render(); }
@@ -130,6 +137,7 @@
     if (e.target.id === "rawbtn") showRaw();
   }
   function onChange(e) {
+    if (e.target.id === "note") return;
     var k = e.target.dataset && e.target.dataset.sec;
     if (k) { S.on[k] = e.target.checked; render(); }
   }
@@ -178,6 +186,21 @@
     } catch (e) { box.innerHTML = '<p class="bad" style="max-width:816px;margin:0 auto 12px">' + esc(e.message) + "</p>"; }
   }
 
+  // Does Aspire have anything for this extra on the loaded document?
+  function has(k, d) {
+    if (!d) return true;
+    if (k === "note") return true;
+    if (k === "contact") return Boolean(d.contact && (d.contact.email || d.contact.phone));
+    if (k === "contract") return Boolean(d.contract);
+    if (k === "aging") return Boolean(d.aging);
+    if (k === "worked") return (d.jobs || []).some(function (j) { return j.worked; });
+    if (k === "taxlines") return (d.taxLines || []).length > 0;
+    if (k === "optional") return (d.services || []).some(function (x) { return x.optional; });
+    if (k === "dates") return Boolean(d.start || d.end);
+    if (k === "pm") return Boolean(d.pm);
+    return true;
+  }
+
   // ---------- controls ----------
   function controls() {
     $("#types").innerHTML = TYPES.map(function (t) {
@@ -190,9 +213,16 @@
       : S.error ? '<p class="bad" style="margin-top:8px">' + esc(S.error) + "</p>"
       : b ? '<p class="brandline"><span class="dot" style="background:' + esc(b.color) + '"></span>Brand set by the branch: <b>' + esc(b.name) + "</b></p>" + (S.type === "changeorder" && !d.original ? '<p class="note" style="margin-top:6px">Aspire didn\u2019t link this to an original job. Add the original job # above and press Load to show the contract summary.</p>' : "") : "";
     $("#styles").innerHTML = STYLES.map(function (s) { return '<button type="button" data-style="' + s[0] + '" aria-pressed="' + (S.style === s[0]) + '">' + s[1] + "<small>" + s[2] + "</small></button>"; }).join("");
-    $("#secs").innerHTML = SECS[S.type].map(function (x) {
-      return '<label><input type="checkbox" data-sec="' + x[0] + '"' + (S.on[x[0]] ? " checked" : "") + "><span>" + x[1] + (x[2] ? "<small>" + x[2] + "</small>" : "") + "</span></label>";
-    }).join("");
+    var box = function (x) {
+      var none = d && !has(x[0], d);
+      return '<label><input type="checkbox" data-sec="' + x[0] + '"' + (S.on[x[0]] ? " checked" : "") + "><span>" + x[1] + (none ? "<small>Nothing in Aspire for this one</small>" : x[2] ? "<small>" + x[2] + "</small>" : "") + "</span></label>";
+    };
+    var extras = MORE[S.type] || [], onCount = extras.filter(function (x) { return S.on[x[0]]; }).length;
+    $("#secs").innerHTML = SECS[S.type].map(box).join("") +
+      (extras.length ? '<details class="more" id="more"' + (S.moreOpen ? " open" : "") + "><summary>More sections" + (onCount ? " <span>(" + onCount + " on)</span>" : "") + "</summary>" + extras.map(box).join("") +
+        (S.on.note ? '<div class="fld" style="margin-top:10px"><label for="note">Your note</label><textarea id="note" rows="3" placeholder="e.g. Thanks for the quick turnaround on approvals, Bob.">' + esc(S.note) + "</textarea><p class=\"help\">Prints on this copy only. Not saved with the client setup.</p></div>" : "") +
+        "</details>" : "");
+    var more = $("#more"); if (more) more.addEventListener("toggle", function () { S.moreOpen = more.open; });
     var who = d ? (d.client.name || "this client") : "";
     $("#preset").innerHTML = !d ? "<b>Saved client setups</b>Load a document to see or save this client’s setup."
       : "<b>" + (S.preset ? "Using " + esc(who) + "’s saved setup" : "No saved setup for " + esc(who)) + "</b>" +
@@ -202,6 +232,15 @@
   }
 
   // ---------- the paper ----------
+  function billBlock(d) {
+    var c = S.on.contact && d.contact ? [d.contact.phone, d.contact.email].filter(Boolean).join(" \u00b7 ") : "";
+    return lines(d.bill) + (c ? "\n" + esc(c) : "");
+  }
+  function noteBlock() { return S.on.note && S.note.trim() ? '<p class="hello">' + esc(S.note.trim()) + "</p>" : ""; }
+  function datesLine(d, label) {
+    if (!S.on.dates || !(d.start || d.end)) return "";
+    return '<p class="when">' + (d.start ? "Estimated start: <b>" + esc(longDate(d.start)) + "</b>" : "") + (d.start && d.end ? " &nbsp;\u00b7&nbsp; " : "") + (d.end ? (label || "Estimated completion") + ": <b>" + esc(longDate(d.end)) + "</b>" : "") + "</p>";
+  }
   function header(b, title, res) {
     return '<div class="pg-top"><div class="from"><b>' + esc(b.legal) + "</b>\n" + esc(b.addr) + "\n\nOffice " + esc(b.phone) + " &nbsp;|&nbsp; " + esc(b.email) + "</div>" +
       '<div class="brand"><img class="lg" src="' + esc(NV.root + b.logo) + '" alt="' + esc(b.name) + ' logo"><div class="doc-t">' + title + "</div></div></div>";
@@ -211,6 +250,7 @@
     var on = S.on, rows = "";
     d.jobs.forEach(function (j) {
       rows += '<tr class="job"><td colspan="3">#' + esc(j.number) + " - " + esc(j.name) + '</td><td class="n">' + money(j.amount) + "</td></tr>";
+      if (on.worked && j.worked) rows += '<tr class="desc"><td colspan="4">Work completed ' + esc(longDate(j.worked.from)) + (j.worked.to !== j.worked.from ? " \u2013 " + esc(longDate(j.worked.to)) : "") + "</td></tr>";
       if (on.notes && j.description) rows += '<tr class="desc"><td colspan="4" class="rich">' + safeHtml(j.description) + "</td></tr>";
       if (on.detail) {
         // Item amounts only when this invoice bills the whole job; for progress billing they'd be misleading.
@@ -225,16 +265,17 @@
       rows += '<tr class="sep"><td colspan="4"></td></tr>';
     });
     if (!d.jobs.length) rows = '<tr class="job"><td colspan="3">Services</td><td class="n">' + money(d.subtotal) + "</td></tr>";
-    var meta = '<div class="meta"><b>Invoice No. ' + esc(d.number) + "</b><br>" + esc(longDate(d.date)) + (d.due ? "<br>Due " + esc(longDate(d.due)) : "") + (on.po && d.po ? "<br>PO # " + esc(d.po) : "") + "</div>";
+    var meta = '<div class="meta"><b>Invoice No. ' + esc(d.number) + "</b><br>" + esc(longDate(d.date)) + (d.due ? "<br>Due " + esc(longDate(d.due)) : "") + (on.po && d.po ? "<br>PO # " + esc(d.po) : "") + (on.contract && d.contract ? "<br>Contract # " + esc(d.contract) : "") + "</div>";
     return '<div class="page ' + (res ? "res" : "corp") + '" style="--b:' + esc(b.color) + ";--bt:" + esc(b.tint) + '">' + header(b, "INVOICE", res) +
       '<div style="display:flex;justify-content:flex-end">' + meta + "</div>" +
-      '<div class="grid2"><div><p class="cap">Bill to</p><div class="addr">' + lines(d.bill) + "</div></div><div>" +
+      '<div class="grid2"><div><p class="cap">Bill to</p><div class="addr">' + billBlock(d) + "</div></div><div>" +
       (on.property && d.property.length ? '<p class="cap">Property</p><div class="addr">' + lines(d.property) + "</div>" : "") +
       (on.termsrep && (d.terms || d.rep) ? '<div class="kv">' + (d.terms ? '<div><p class="cap">Terms</p>' + esc(d.terms) + "</div>" : "") + (d.rep ? '<div><p class="cap">Your rep</p>' + esc(d.rep) + "</div>" : "") + "</div>" : "") + "</div></div>" +
-      (on.greet ? '<p class="hello">Thank you for trusting ' + esc(b.name) + " with your property. Questions about this invoice? Call " + esc(b.phone) + " or email " + esc(b.email) + ".</p>" : "") +
+      noteBlock() + (on.greet ? '<p class="hello">Thank you for trusting ' + esc(b.name) + " with your property. Questions about this invoice? Call " + esc(b.phone) + " or email " + esc(b.email) + ".</p>" : "") +
       '<table class="li"><thead><tr><th>Description</th><th class="n">' + (on.detail ? "Qty" : "") + '</th><th class="n">' + (on.detail ? "Rate" : "") + '</th><th class="n">Amount</th></tr></thead><tbody>' + rows + "</tbody></table>" +
-      '<div class="tot"><div><span>Subtotal</span><span>' + money(d.subtotal) + "</span></div><div><span>Sales tax</span><span>" + money(d.tax) + "</span></div><div><span>Payments &amp; credits</span><span>" + money(d.paid) + '</span></div><div class="due"><span>Balance Due</span><span>' + money(d.due_amount) + "</span></div></div>" +
+      '<div class="tot"><div><span>Subtotal</span><span>' + money(d.subtotal) + "</span></div>" + (on.taxlines && (d.taxLines || []).length ? d.taxLines.map(function (t) { return "<div><span>" + esc(t.name) + "</span><span>" + money(t.amount) + "</span></div>"; }).join("") : "<div><span>Sales tax</span><span>" + money(d.tax) + "</span></div>") + "<div><span>Payments &amp; credits</span><span>" + money(d.paid) + '</span></div><div class="due"><span>Balance Due</span><span>' + money(d.due_amount) + "</span></div></div>" +
       (on.remit ? '<div class="remit"><b>Please remit payment to:</b>\n' + esc(b.legal) + "\n" + esc(b.addr) + "</div>" : "") +
+      (on.aging && d.aging ? '<div class="aging"><p class="cap">Account summary for this property</p><table class="li"><thead><tr><th class="n">Current</th><th class="n">1\u201330 days</th><th class="n">31\u201360 days</th><th class="n">61\u201390 days</th><th class="n">90+ days</th></tr></thead><tbody><tr>' + ["current", "d30", "d60", "d90", "over90"].map(function (k) { return '<td class="n">' + money(d.aging[k]) + "</td>"; }).join("") + "</tr></tbody></table></div>" : "") +
       '<div class="foot">' + esc(b.legal) + " · " + esc(String(b.addr).replace("\n", " · ")) + " · " + esc(b.phone) + "</div></div>";
   }
 
@@ -244,45 +285,39 @@
     if (on.cover) {
       out += '<div class="page cover ' + (res ? "res" : "corp") + '" style="--b:' + esc(b.color) + '"><div class="who">' + esc(place) + '</div><div class="what">' + esc(d.title) + "</div>" +
         '<div class="pm">Proposal #' + esc(d.number) + (d.date ? " &nbsp;·&nbsp; " + esc(longDate(d.date)) : "") + "</div>" +
-        (rep.name ? '<div class="prep">Prepared by<br>' + [rep.name, rep.title, rep.email, rep.phone].filter(Boolean).map(esc).join("<br>") + "</div>" : "") +
+        (rep.name ? '<div class="prep">Prepared by<br>' + [rep.name, rep.title, rep.email, rep.phone].filter(Boolean).map(esc).join("<br>") + (on.pm && d.pm ? "<br><br>Project manager<br>" + esc(d.pm) : "") + "</div>" : "") +
         '<img class="clogo lg" src="' + esc(NV.root + b.logo) + '" alt="' + esc(b.name) + ' logo"></div>';
     }
-    var groups = "", lastGroup = null;
-    d.services.forEach(function (s) {
-      if (s.group && s.group !== lastGroup) { groups += '<div class="grp">' + esc(s.group) + "</div>"; lastGroup = s.group; }
-      groups += '<div class="svcb"><span>' + esc(s.name) + (s.optional ? '<span class="opt">Optional</span>' : "") + "</span><span>" + money(s.amount) + "</span></div>";
-      if (on.scope && s.description) groups += '<div class="rich">' + safeHtml(s.description) + "</div>";
-      if (on.items && s.items.length) {
-        groups += '<table class="li" style="margin:6px 0 4px"><tbody>' + s.items.map(function (it) {
-          return '<tr class="it"><td>' + esc(it.name) + '</td><td class="n">' + (it.qty ? esc(+it.qty.toFixed(2)) + " " + esc(it.unit) : "") + '</td><td class="n">' + (it.rate ? money(it.rate) : "") + '</td><td class="n">' + (it.amount ? money(it.amount) : "") + "</td></tr>";
-        }).join("") + "</tbody></table>";
-      }
-    });
+    var main = d.services.filter(function (x) { return !x.optional; }), opt = d.services.filter(function (x) { return x.optional; });
+    var groups = servicesHtml(main);
+    var optional = on.optional && opt.length ? '<div class="terms"><h4>Optional add-ons</h4><p>Not included in the total above. Initial any you\u2019d like to add.</p></div>' + servicesHtml(opt, true) : "";
     out += '<div class="page ' + (res ? "res" : "corp") + '" style="--b:' + esc(b.color) + ";--bt:" + esc(b.tint) + '">' + header(b, "PROPOSAL", res) +
-      '<div style="display:flex;justify-content:flex-end"><div class="meta"><b>Proposal #' + esc(d.number) + "</b>" + (d.date ? "<br>" + esc(longDate(d.date)) : "") + "</div></div>" +
-      '<div class="grid2"><div><p class="cap">Billing address</p><div class="addr">' + lines(d.bill) + '</div></div><div><p class="cap">Property</p><div class="addr">' + lines(d.property) + "</div></div></div>" +
-      '<div class="ptitle">' + esc(d.title) + "</div>" +
+      '<div style="display:flex;justify-content:flex-end"><div class="meta"><b>Proposal #' + esc(d.number) + "</b>" + (d.date ? "<br>" + esc(longDate(d.date)) : "") + (on.contract && d.contract ? "<br>Contract # " + esc(d.contract) : "") + "</div></div>" +
+      '<div class="grid2"><div><p class="cap">Billing address</p><div class="addr">' + billBlock(d) + '</div></div><div><p class="cap">Property</p><div class="addr">' + lines(d.property) + "</div>" +
+      (on.pm && d.pm ? '<div style="margin-top:14px"><p class="cap">Project manager</p>' + esc(d.pm) + "</div>" : "") + "</div></div>" +
+      '<div class="ptitle">' + esc(d.title) + "</div>" + datesLine(d) + noteBlock() +
       (on.intro && intro ? '<div class="rich">' + wording(intro) + "</div>" : "") +
       (d.description ? '<div class="rich">' + safeHtml(d.description) + "</div>" : "") +
       groups +
-      (on.totals ? '<div class="tot" style="margin-top:26px;border-top:1px solid #cfcbc4;padding-top:10px"><div><span>Subtotal</span><span>' + money(d.subtotal) + "</span></div><div><span>Estimated tax</span><span>" + money(d.tax) + '</span></div><div class="due"><span>Total</span><span>' + money(d.total) + "</span></div></div>" : "") +
+      (on.totals ? '<div class="tot" style="margin-top:26px;border-top:1px solid #cfcbc4;padding-top:10px"><div><span>Subtotal</span><span>' + money(d.subtotal) + "</span></div><div><span>Estimated tax</span><span>" + money(d.tax) + '</span></div><div class="due"><span>Total</span><span>' + money(d.total) + "</span></div></div>" : "") + optional +
       (on.terms && terms ? '<div class="terms">' + wording(terms) + "</div>" : "") +
       (on.sig ? '<div class="sigblock terms"><h4>Acceptance of Proposal</h4><p>By signing below, the Client accepts this proposal, including the scope, price and terms above.</p><div class="sig"><div><div class="ln"></div>' + esc(rep.name || "") + "<br>" + esc(b.legal) + '<br><br>Date</div><div><div class="ln"></div>' + esc(place) + "<br><br><br>Date</div></div></div>" : "") +
       '<div class="foot">' + esc(b.legal) + " · " + esc(String(b.addr).replace("\n", " · ")) + " · " + esc(b.phone) + " · " + esc(b.web) + "</div></div>";
     return out;
   }
 
-  function servicesHtml(d) {
+  function servicesHtml(list, initials) {
     var on = S.on, out = "", lastGroup = null;
-    d.services.forEach(function (s) {
+    list.forEach(function (s) {
       if (s.group && s.group !== lastGroup) { out += '<div class="grp">' + esc(s.group) + "</div>"; lastGroup = s.group; }
-      out += '<div class="svcb"><span>' + esc(s.name) + (s.optional ? '<span class="opt">Optional</span>' : "") + "</span><span>" + money(s.amount) + "</span></div>";
+      out += '<div class="svcb"><span>' + esc(s.name) + "</span><span>" + money(s.amount) + "</span></div>";
       if (on.scope && s.description) out += '<div class="rich">' + safeHtml(s.description) + "</div>";
       if (on.items && s.items.length) {
         out += '<table class="li" style="margin:6px 0 4px"><tbody>' + s.items.map(function (it) {
           return '<tr class="it"><td>' + esc(it.name) + '</td><td class="n">' + (it.qty ? esc(+it.qty.toFixed(2)) + " " + esc(it.unit) : "") + '</td><td class="n">' + (it.rate ? money(it.rate) : "") + '</td><td class="n">' + (it.amount ? money(it.amount) : "") + "</td></tr>";
         }).join("") + "</tbody></table>";
       }
+      if (initials) out += '<p class="initl">Initial to add this: ________</p>';
     });
     return out;
   }
@@ -302,17 +337,20 @@
     }
     return '<div class="page ' + (res ? "res" : "corp") + '" style="--b:' + esc(b.color) + ";--bt:" + esc(b.tint) + '">' + header(b, "CHANGE ORDER", res) +
       '<div style="display:flex;justify-content:flex-end">' + meta + "</div>" +
-      '<div class="grid2"><div><p class="cap">Billing address</p><div class="addr">' + lines(d.bill) + '</div></div><div><p class="cap">Property</p><div class="addr">' + lines(d.property) + "</div>" +
+      '<div class="grid2"><div><p class="cap">Billing address</p><div class="addr">' + billBlock(d) + '</div></div><div><p class="cap">Property</p><div class="addr">' + lines(d.property) + "</div>" +
+      (on.pm && d.pm ? '<div style="margin-top:14px"><p class="cap">Project manager</p>' + esc(d.pm) + "</div>" : "") +
       (o ? '<div style="margin-top:14px"><p class="cap">Original job</p>#' + esc(o.number) + " \u00b7 " + esc(o.name) + "</div>" : "") + "</div></div>" +
       '<div class="ptitle">' + esc(d.title) + "</div>" +
+      datesLine(d, "Estimated finish") + noteBlock() +
       (on.reason && d.description ? '<div class="rich">' + safeHtml(d.description) + "</div>" : "") +
-      servicesHtml(d) + summary +
+      servicesHtml(d.services) + summary +
       (on.approval ? '<div class="sigblock terms"><h4>Approval of Change</h4>' + wording(coText) + '<div class="sig"><div><div class="ln"></div>' + esc(rep.name || "") + "<br>" + esc(b.legal) + '<br><br>Date</div><div><div class="ln"></div>' + esc(place) + "<br><br><br>Date</div></div></div>" : "") +
       '<div class="foot">' + esc(b.legal) + " \u00b7 " + esc(String(b.addr).replace("\n", " \u00b7 ")) + " \u00b7 " + esc(b.phone) + " \u00b7 " + esc(b.web) + "</div></div>";
   }
 
-  function render() {
-    controls();
+  function render() { controls(); paper(); }
+
+  function paper() {
     var d = S.doc, stage = $("#stage");
     $("#rawbox").innerHTML = "";
     if (!d) {

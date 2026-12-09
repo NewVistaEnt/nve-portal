@@ -107,3 +107,15 @@ tr.sep td{border-bottom:1px solid #cfcbc4;padding:6px 0 0}
   .cover{min-height:9.6in}
   .res .tot .due{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+
+/* More sections + extras */
+details.more{margin-top:6px;border-top:1px solid var(--line)}
+details.more summary{cursor:pointer;min-height:42px;display:flex;align-items:center;font-weight:700;font-size:14.5px;color:var(--dew);list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::before{content:"+";display:inline-grid;place-items:center;width:18px;height:18px;margin-right:10px;border:1px solid currentColor;border-radius:5px;font-size:13px}
+details.more[open] summary::before{content:"\2212"}
+details.more summary span{font-weight:400;color:var(--faint);margin-left:4px}
+.when{text-align:center;font-size:12.5px;margin:-4px 0 14px}
+.initl{font-size:12px;margin:6px 0 0;color:#3a3a36}
+.aging{margin-top:26px}
+.aging table.li th{text-align:right}
