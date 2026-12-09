@@ -8,8 +8,14 @@ export const env = (k: string, fallback?: string): string => {
 };
 
 // Staff pages (admin, lead form, posting) and client pages (portal) can live at different addresses.
-export const staffUrl = () => (Deno.env.get("STAFF_URL") ?? env("SITE_URL")).replace(/\/$/, "");
-export const clientUrl = () => (Deno.env.get("CLIENT_URL") ?? env("SITE_URL")).replace(/\/$/, "");
+// Tolerates a mistyped secret ("ttps://...", "my.site.com") so links in emails always work.
+const site = (v: string) => {
+  const s = v.trim().replace(/\/$/, "");
+  if (/^https?:\/\//i.test(s)) return s;
+  return "https://" + s.replace(/^[^/]*:\/\//, "");
+};
+export const staffUrl = () => site(Deno.env.get("STAFF_URL") ?? env("SITE_URL"));
+export const clientUrl = () => site(Deno.env.get("CLIENT_URL") ?? env("SITE_URL"));
 
 // Pages are served from these addresses (comma-separated in SITE_ORIGINS).
 const origins = () => (Deno.env.get("SITE_ORIGINS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
