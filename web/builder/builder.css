@@ -256,3 +256,18 @@ ul.addl li{font-size:13px}
 .pdfwrap .page{padding-top:0;padding-bottom:0}
 .pdfwrap .page.cover{height:940px}
 .pdfwrap .foot{padding-top:20px}
+
+/* Online signing */
+.wd .chk{align-items:flex-start;padding:12px;border:1px solid var(--line2);border-radius:10px}
+.wd .chk span{line-height:1.35}
+.wd .chk small{display:block;font-size:12.5px;color:var(--faint);margin-top:2px}
+.signst{margin-top:14px;border:1px solid var(--line2);border-radius:12px;padding:12px;font-size:13.5px;display:grid;gap:8px}
+.signst .cap{font-family:var(--f-label);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin:0}
+.signst ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.signst li{display:flex;gap:8px;align-items:center;color:var(--faint);font-size:13px}
+.signst li::before{content:"";width:10px;height:10px;border-radius:50%;border:2px solid var(--line2);flex:none}
+.signst li.done{color:var(--ink)}
+.signst li.done::before{background:var(--seedling);border-color:var(--seedling)}
+.signst li b{font-weight:600;min-width:54px}
+.signst.signed{border-color:var(--seedling);background:var(--seedling-wash)}
+.signst p{margin:0}

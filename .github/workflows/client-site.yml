@@ -2,7 +2,7 @@ name: Sync client site
 on:
   push:
     branches: [main]
-    paths: ["web/portal/**", "web/assets/**", "client-site/**", ".github/workflows/client-site.yml"]
+    paths: ["web/portal/**", "web/sign/**", "web/assets/**", "client-site/**", ".github/workflows/client-site.yml"]
   workflow_dispatch:
 concurrency:
   group: client-site
@@ -18,7 +18,7 @@ jobs:
       - name: Build the client site
         run: |
           mkdir -p out
-          cp -R web/assets web/portal out/
+          cp -R web/assets web/portal web/sign out/
           cp client-site/* out/
           touch out/.nojekyll
           echo "$CLIENT_DOMAIN" > out/CNAME

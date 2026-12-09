@@ -2,7 +2,7 @@
 // Data comes from the doc-builder function; client setups live in doc_presets; wording in app_settings (doc_*).
 (function () {
   var $ = NV.$, esc = NV.esc, sb = NV.sb, app = $("#app");
-  var me = null, staff = [], brands = [], intro = "", terms = "", coText = "";
+  var me = null, staff = [], brands = [], intro = "", terms = "", coText = "", signAlerts = [];
   var CO_DEFAULT = "By signing below, the Client authorizes this change to the original agreement. The scope and price above are added to the work already agreed; all other terms of the original agreement stay the same. Work on this change begins once New Vista receives this signed approval.";
   var S = { type: "invoice", style: "corp", on: {}, doc: null, preset: null, loading: false, error: "", note: "", moreOpen: false, adds: [], lists: {} };
 
@@ -93,6 +93,7 @@
     intro = get("doc_intro") || "";
     coText = get("doc_co_terms") || CO_DEFAULT;
     terms = get("doc_terms");
+    signAlerts = (get("doc_sign_alerts") || []).map(function (x) { return String(x).toLowerCase(); });
     if (!terms) { try { terms = await (await fetch("terms.txt", { cache: "no-store" })).text(); } catch (e) { terms = ""; } }
   }
 
@@ -105,14 +106,14 @@
   function shell() {
     app.innerHTML =
       '<header class="top"><div class="wrap" style="max-width:none"><img src="../assets/logo/nv-horizontal-reverse.svg" alt="New Vista Enterprises"><span class="ttl">Document Builder</span><div class="right"><span class="nm">' + esc(me.name) + "</span>" +
-      (me.role === "admin" ? '<button type="button" id="wbtn">Wording</button>' : "") + '<button type="button" id="out">Sign out</button></div></div></header>' +
+      (me.role === "admin" ? '<button type="button" id="wbtn">Settings</button>' : "") + '<button type="button" id="out">Sign out</button></div></div></header>' +
       '<div class="bshell"><aside class="ctl" aria-label="Build options">' +
       '<div class="step"><h2>1 · Document</h2><div class="types" id="types"></div></div>' +
       '<div class="step"><h2>2 · Number from Aspire</h2><form class="look" id="look"><input id="num" inputmode="numeric" autocomplete="off" aria-label="Number"><button class="btn go" type="submit">Load</button></form><div class="look" id="origrow" hidden style="margin-top:8px"><input id="orig" inputmode="numeric" autocomplete="off" aria-label="Original job number" placeholder="Original job # (optional)"></div><div id="brandline"></div></div>' +
       '<div class="step"><h2>3 · Style</h2><div class="styles" id="styles"></div></div>' +
       '<div class="step"><h2>4 · Sections</h2><div class="secs" id="secs"></div></div>' +
       '<div class="preset" id="preset"></div>' +
-      '<div class="step"><div class="sendrow"><button class="btn warm" type="button" id="email">Email it</button><button class="btn" type="button" id="print">Print or PDF</button></div><p class="note" style="margin-top:8px">Email it sends a PDF from your address. Replies come to you.</p></div>' +
+      '<div class="step"><div class="sendrow"><button class="btn warm" type="button" id="email">Email it</button><button class="btn" type="button" id="print">Print or PDF</button></div><p class="note" style="margin-top:8px">Email it sends a PDF from your address. Replies come to you.</p><div id="signst"></div></div>' +
       '</aside><section class="desk" aria-label="Preview"><div class="dhead"><span id="summary"></span><span id="raw-link"></span></div><div id="rawbox"></div><div id="scaler"><div class="stage" id="stage"></div></div></section></div>';
     $("#out").onclick = signOut;
     if ($("#wbtn")) $("#wbtn").onclick = openWording;
@@ -181,11 +182,38 @@
         var os = await sb.from("doc_opp_settings").select("lists").eq("opportunity_id", S.doc.id).maybeSingle();
         S.lists = (os && os.data && os.data.lists) || {};
       }
+      await loadSign();
       if (S.preset) { S.style = S.preset.style; S.on = {}; (S.preset.sections || []).forEach(function (k) { S.on[k] = true; }); }
       else applyDefaults();
       history.replaceState(null, "", location.pathname + "?type=" + S.type + "&n=" + num);
     } catch (err) { S.error = err.message; }
     S.loading = false; render();
+  }
+
+  // ---------- online signing status ----------
+  function signable() { return S.type === "proposal" || S.type === "changeorder"; }
+  async function loadSign() {
+    S.sign = null;
+    if (!signable() || !S.doc) return;
+    var r = await sb.from("doc_signings").select("id,status,sent_at,sent_by_name,sent_to,opened_at,signed_at,signer_name,signed_total,chosen_optional,signed_pdf_path").eq("kind", S.type).eq("number", String(S.doc.number)).neq("status", "void").order("sent_at", { ascending: false }).limit(1);
+    S.sign = (r.data && r.data[0]) || null;
+  }
+  function signStatus() {
+    var box = $("#signst"); if (!box) return;
+    var g = S.sign;
+    if (!g || !S.doc) { box.innerHTML = ""; return; }
+    var dt = function (x) { return new Date(x).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }); };
+    var steps = [["Sent", g.sent_at], ["Opened", g.opened_at], ["Signed", g.signed_at]];
+    box.innerHTML = '<div class="signst ' + esc(g.status) + '"><p class="cap">Online signing</p><ol>' + steps.map(function (x) { return '<li class="' + (x[1] ? "done" : "") + '"><b>' + x[0] + "</b>" + (x[1] ? " " + esc(dt(x[1])) : "") + "</li>"; }).join("") + "</ol>" +
+      (g.status === "signed" ? '<p>Signed by <b>' + esc(g.signer_name) + "</b> \u00b7 " + money(g.signed_total) + ((g.chosen_optional || []).length ? " incl. " + g.chosen_optional.length + " add-on" + (g.chosen_optional.length > 1 ? "s" : "") : "") + '</p><button class="btn small" type="button" id="signpdf">Open signed PDF</button><p class="note">Remember to mark it Won in Aspire.</p>'
+        : '<p class="note">Sent to ' + esc((g.sent_to || []).join(", ")) + " by " + esc(g.sent_by_name) + ". Emailing it again with a sign button replaces this link.</p>") + "</div>";
+    var b = $("#signpdf");
+    if (b) b.onclick = async function () {
+      var w = window.open("", "_blank");
+      var u = await sb.storage.from("signed-docs").createSignedUrl(g.signed_pdf_path, 300);
+      if (u.error) { if (w) w.close(); return NV.toast("Couldn't open it: " + u.error.message); }
+      if (w) w.location = u.data.signedUrl; else location.href = u.data.signedUrl;
+    };
   }
 
   async function savePreset() {
@@ -439,7 +467,7 @@
     var on = S.on, out = "", lastGroup = null;
     list.forEach(function (s) {
       if (s.group && s.group !== lastGroup) { out += '<div class="grp">' + esc(s.group) + "</div>"; lastGroup = s.group; }
-      out += '<div class="svcb"><span>' + esc(s.name) + "</span><span>" + money(s.amount) + "</span></div>";
+      out += '<div class="svcb"' + (initials ? ' data-opt="' + esc(s.id) + '"' : "") + '><span>' + esc(s.name) + "</span><span>" + money(s.amount) + "</span></div>";
       if (on.scope && s.description) out += '<div class="rich">' + safeHtml(s.description) + "</div>";
       var list = (on.itemlist || on.items) && listOn(s) ? listItems(s) : [];
       if (list.length) {
@@ -448,7 +476,7 @@
             (on.items ? '<td class="n">' + (it.rate ? money(it.rate) : "") + '</td><td class="n">' + (it.amount ? money(it.amount) : "") + "</td>" : "") + "</tr>";
         }).join("") + "</tbody></table>";
       }
-      if (initials) out += '<p class="initl">Initial to add this: ________</p>';
+      if (initials) out += '<p class="initl" data-opt="' + esc(s.id) + '">Initial to add this: ________</p>';
     });
     return out;
   }
@@ -479,7 +507,7 @@
       '<div class="foot">' + esc(b.legal) + " \u00b7 " + esc(String(b.addr).replace("\n", " \u00b7 ")) + " \u00b7 " + esc(b.phone) + " \u00b7 " + esc(b.web) + "</div></div>";
   }
 
-  function render() { controls(); paper(); }
+  function render() { controls(); paper(); signStatus(); }
 
   function paper() {
     var d = S.doc, stage = $("#stage");
@@ -512,68 +540,16 @@
   }
 
   // ---------- email ----------
-  var pdfLib = null;
-  function loadPdfLib() {
-    if (pdfLib) return pdfLib;
-    pdfLib = new Promise(function (ok, no) {
-      var sc = document.createElement("script");
-      sc.src = "https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js";
-      sc.onload = function () { ok(window.html2pdf); }; sc.onerror = function () { pdfLib = null; no(new Error("Couldn't load the PDF maker. Check your connection and try again.")); };
-      document.head.appendChild(sc);
-    });
-    return pdfLib;
-  }
   function docName() {
     var d = S.doc, label = { invoice: "Invoice", proposal: "Proposal", changeorder: "Change Order" }[S.type];
     return label + " " + d.number + (d.title ? " - " + d.title : d.client && d.client.name ? " - " + d.client.name : "");
   }
-  // Renders the pages at full size off screen and turns them into a letter-size PDF (base64).
-  async function makePdf() {
-    var lib = await loadPdfLib();
-    var live = $("#stage");
-    var box = document.createElement("div");
-    box.className = "pdfwrap"; box.style.width = "816px"; box.style.background = "#fff";
-    // The PDF maker draws SVG logos poorly; use the PNG copy of the same logo.
-    box.innerHTML = live.innerHTML.replace(/nv-horizontal\.svg/g, "nv-horizontal.png");
-
-    // It also ignores object-fit, which squashes logos: give each image its exact proportional size.
-    var liveImgs = live.querySelectorAll("img"), imgs = box.querySelectorAll("img");
-    Array.prototype.forEach.call(imgs, function (im, i) {
-      var src = liveImgs[i]; if (!src || !src.naturalWidth) return;
-      var cs = getComputedStyle(src), boxH = parseFloat(cs.height) || src.naturalHeight, maxW = parseFloat(cs.maxWidth) || 9999;
-      var ratio = src.naturalWidth / src.naturalHeight, h = boxH, w = h * ratio;
-      if (w > maxW) { w = maxW; h = w / ratio; }
-      im.style.cssText += ";object-fit:fill;width:" + Math.round(w) + "px;height:" + Math.round(h) + "px;max-width:none";
-    });
-
-    // Page breaks: lists and tables may split between rows, but a heading stays with its first line
-    // and a service title stays with its description.
-    var wrap = function (a, b) { var w = document.createElement("div"); w.className = "keep"; a.parentNode.insertBefore(w, a); w.appendChild(a); if (b) w.appendChild(b); };
-    Array.prototype.forEach.call(box.querySelectorAll("ul"), function (ul) {
-      var lis = Array.prototype.slice.call(ul.children);
-      if (lis.length < 2) return;
-      lis.forEach(function (li) { var one = document.createElement("ul"); one.className = "one"; one.appendChild(li); ul.parentNode.insertBefore(one, ul); });
-      ul.remove();
-    });
-    Array.prototype.forEach.call(box.querySelectorAll(".terms h4, .svcb, .grp"), function (h) {
-      var nx = h.nextElementSibling;
-      wrap(h, nx && !nx.matches("table, .svcb, h4, .grp") ? nx : null);
-    });
-
-    var y = window.scrollY; window.scrollTo(0, 0);
-    try {
-      var uri = await lib().set({
-        margin: [54, 0, 54, 0], filename: docName() + ".pdf",
-        image: { type: "jpeg", quality: 0.92 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", windowWidth: 816, scrollX: 0, scrollY: 0, x: 0, y: 0 },
-        jsPDF: { unit: "px", format: [816, 1056], hotfixes: ["px_scaling"] },
-        pagebreak: { mode: ["css", "legacy"], before: ".page + .page", avoid: [".keep", ".endkeep", "tr", "li", ".rich p", ".terms > p", ".sigblock", ".tot", ".aging", ".initl"] },
-      }).from(box).outputPdf("datauristring");
-      return uri.split(",")[1];
-    } finally { window.scrollTo(0, y); }
-  }
-  function defaultMessage() {
+  // Renders the pages at full size off screen and turns them into a letter-size PDF (base64). See assets/docpdf.js.
+  async function makePdf() { return (await DocPdf.make($("#stage"), docName() + ".pdf")).split(",")[1]; }
+  function defaultMessage(online) {
     var d = S.doc, first = (d.bill && d.bill[0] ? String(d.bill[0]).split(" ")[0] : "") || "there";
+    if (online && S.type === "changeorder") return "Hi " + first + ",\n\nHere is change order #" + d.number + " for your project. A PDF copy is attached. When you\u2019re ready, use the button below to review and sign it online. It takes about a minute.\n\nAny questions, just reply.";
+    if (online) return "Hi " + first + ",\n\nHere is your proposal for " + (d.title || "your project") + ". A PDF copy is attached. Take your time with it. When you\u2019re ready, use the button below to review and sign it online. It takes about a minute.\n\nAny questions, just reply.";
     if (S.type === "invoice") return "Hi " + first + ",\n\nAttached is invoice #" + d.number + ". Questions about it? Just reply to this email.\n\nThank you.";
     if (S.type === "changeorder") return "Hi " + first + ",\n\nAttached is change order #" + d.number + " for your project. Take a look, sign where marked, and send it back when you\u2019re ready.\n\nAny questions, just reply.";
     return "Hi " + first + ",\n\nAttached is your proposal for " + (d.title || "your project") + ". Take your time with it. When you\u2019re ready, sign the last page and send it back, or reply with any questions.\n\nLooking forward to it.";
@@ -585,11 +561,16 @@
       '<div class="fld"><label for="m-to">To</label><input id="m-to" type="text" inputmode="email" autocomplete="off" value="' + esc(d.contact && d.contact.email || "") + '" placeholder="client@example.com"><p class="help">Separate more than one address with commas.</p></div>' +
       '<div class="fld"><label for="m-cc">Cc (optional)</label><input id="m-cc" type="text" inputmode="email" autocomplete="off"></div>' +
       '<div class="fld"><label for="m-sub">Subject</label><input id="m-sub" type="text" value="' + esc(docName() + " \u00b7 " + b.name) + '"></div>' +
-      '<div class="fld"><label for="m-msg">Message</label><textarea id="m-msg" rows="7">' + esc(defaultMessage()) + '</textarea><p class="help">Your name, title and phone are added below it. The PDF is attached exactly as you see it.</p></div>' +
+      (signable() ? '<label class="chk"><input type="checkbox" id="m-sign" checked> <span><b>Include a Review &amp; sign button</b><small>The client signs online. You and ' + esc(alertNames()) + ' get an email with the signed copy.</small></span></label>' : "") +
+      '<div class="fld"><label for="m-msg">Message</label><textarea id="m-msg" rows="7">' + esc(defaultMessage(signable())) + '</textarea><p class="help">Your name, title and phone are added below it. The PDF is attached exactly as you see it.</p></div>' +
       '<div class="bad" id="m-bad" hidden role="alert"></div>' +
       '<div style="display:flex;gap:10px;align-items:center"><button class="btn warm" type="button" id="m-send">Send</button><span class="note" id="m-status"></span></div></div></form>';
     document.body.appendChild(dlg);
-    var bad = $("#m-bad", dlg), st = $("#m-status", dlg), go = $("#m-send", dlg);
+    var bad = $("#m-bad", dlg), st = $("#m-status", dlg), go = $("#m-send", dlg), sg = $("#m-sign", dlg);
+    if (sg) sg.onchange = function () {
+      var m = $("#m-msg", dlg);
+      if (m.value === defaultMessage(!sg.checked)) m.value = defaultMessage(sg.checked);
+    };
     go.onclick = async function () {
       bad.hidden = true;
       var to = $("#m-to", dlg).value.trim();
@@ -598,8 +579,10 @@
       try {
         var pdf = await makePdf();
         st.textContent = "Sending\u2026";
-        var r = await NV.fn("doc-send", { to: to, cc: $("#m-cc", dlg).value, subject: $("#m-sub", dlg).value, message: $("#m-msg", dlg).value, filename: docName() + ".pdf", pdf: pdf, kind: S.type, number: d.number, brand: { name: b.name, legal: b.legal, phone: b.phone, web: b.web } });
-        dlg.close(); NV.toast("Sent to " + r.to.join(", ") + ". A copy is in your inbox.");
+        var online = sg && sg.checked ? await snapshot() : undefined;
+        var r = await NV.fn("doc-send", { to: to, cc: $("#m-cc", dlg).value, subject: $("#m-sub", dlg).value, message: $("#m-msg", dlg).value, filename: docName() + ".pdf", pdf: pdf, kind: S.type, number: d.number, brand: { name: b.name, legal: b.legal, phone: b.phone, web: b.web, logo: b.logo, color: b.color }, sign: online });
+        dlg.close(); NV.toast("Sent to " + r.to.join(", ") + ". A copy is in your inbox." + (r.signUrl ? " We\u2019ll email you when it\u2019s signed." : ""));
+        if (r.signUrl) { await loadSign(); signStatus(); }
       } catch (e) { bad.textContent = e.message; bad.hidden = false; st.textContent = ""; go.disabled = false; }
     };
     dlg.addEventListener("close", function () { dlg.remove(); });
@@ -607,20 +590,41 @@
     setTimeout(function () { var t = $("#m-to", dlg); (t.value ? $("#m-msg", dlg) : t).focus(); }, 0);
   }
 
-  // ---------- wording (admins) ----------
+  // The locked copy the client signs: the pages exactly as shown, plus the page styles.
+  var cssText = null;
+  async function snapshot() {
+    var d = S.doc;
+    if (cssText === null) {
+      var link = document.querySelector('link[href*="builder.css"]');
+      cssText = await (await fetch(link.href)).text();
+    }
+    var opt = S.type === "proposal" && S.on.optional ? d.services.filter(function (x) { return x.optional; }).map(function (x) { return { id: String(x.id), name: x.name, amount: x.amount }; }) : [];
+    return { html: $("#stage").innerHTML, css: cssText, optional: opt, base_total: d.total, title: d.title || "", client_name: d.client.name || (d.bill && d.bill[0]) || "", opportunity_id: d.id };
+  }
+  function alertNames() {
+    var names = signAlerts.map(function (e) { var s = staff.find(function (x) { return String(x.email).toLowerCase() === e; }); return s ? s.name.split(" ")[0] : e; });
+    return names.length ? names.join(", ") : "the office";
+  }
+
+  // ---------- settings (admins) ----------
   function openWording() {
     var dlg = document.createElement("dialog"); dlg.className = "wd";
-    dlg.innerHTML = '<form method="dialog" class="card" style="box-shadow:none;border:0"><div class="cardh"><h2>Wording on proposals and change orders</h2><button class="btn small quiet" value="cancel">Close</button></div><div class="cardb">' +
+    dlg.innerHTML = '<form method="dialog" class="card" style="box-shadow:none;border:0"><div class="cardh"><h2>Document settings</h2><button class="btn small quiet" value="cancel">Close</button></div><div class="cardb">' +
       '<div class="fld"><label for="w-intro">Intro</label><textarea id="w-intro"></textarea></div>' +
       '<div class="fld"><label for="w-co">Change order approval</label><textarea id="w-co"></textarea></div>' +
       '<div class="fld"><label for="w-terms">Proposal terms &amp; conditions</label><textarea id="w-terms"></textarea><p class="help">Start a line with “## ” for a heading or “- ” for a bullet. Wrap words in **double stars** to make them bold. A blank line starts a new paragraph.</p></div>' +
-      '<div><button class="btn go" type="button" id="w-save">Save wording</button></div></div></form>';
+      '<div class="fld"><label for="w-alerts">Who hears when a client signs</label><input id="w-alerts" type="text" inputmode="email" autocomplete="off"><p class="help">The rep who sent it always gets an email. Add anyone else here, separated by commas.</p></div>' +
+      '<div><button class="btn go" type="button" id="w-save">Save settings</button></div></div></form>';
     document.body.appendChild(dlg);
+    $("#w-alerts", dlg).value = signAlerts.join(", ");
     $("#w-intro", dlg).value = intro; $("#w-terms", dlg).value = terms; $("#w-co", dlg).value = coText;
     $("#w-save", dlg).onclick = async function () {
-      var a = await sb.from("app_settings").upsert([{ key: "doc_intro", value: $("#w-intro", dlg).value, updated_at: new Date().toISOString() }, { key: "doc_terms", value: $("#w-terms", dlg).value, updated_at: new Date().toISOString() }, { key: "doc_co_terms", value: $("#w-co", dlg).value, updated_at: new Date().toISOString() }]);
+      var al = $("#w-alerts", dlg).value.split(/[,;\s]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+      var badA = al.filter(function (x) { return !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x); });
+      if (badA.length) return NV.toast("Check this email address: " + badA[0]);
+      var a = await sb.from("app_settings").upsert([{ key: "doc_sign_alerts", value: al, updated_at: new Date().toISOString() }, { key: "doc_intro", value: $("#w-intro", dlg).value, updated_at: new Date().toISOString() }, { key: "doc_terms", value: $("#w-terms", dlg).value, updated_at: new Date().toISOString() }, { key: "doc_co_terms", value: $("#w-co", dlg).value, updated_at: new Date().toISOString() }]);
       if (a.error) return NV.toast("Couldn't save: " + a.error.message);
-      intro = $("#w-intro", dlg).value; terms = $("#w-terms", dlg).value; coText = $("#w-co", dlg).value; dlg.close(); render(); NV.toast("Saved. Every new document uses it now.");
+      signAlerts = al; intro = $("#w-intro", dlg).value; terms = $("#w-terms", dlg).value; coText = $("#w-co", dlg).value; dlg.close(); render(); NV.toast("Saved. Every new document uses it now.");
     };
     dlg.addEventListener("close", function () { dlg.remove(); });
     dlg.showModal();

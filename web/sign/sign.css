@@ -1,0 +1,88 @@
+/* Client signing page. Document styles come from the locked copy (builder.css as it was when sent). */
+:root{--brand:#2F3F31}
+[hidden]{display:none!important}
+body{margin:0;background:#efeee8;color:#1c1c1a;font:16px/1.55 Arial,Helvetica,sans-serif}
+.sg-wrap{max-width:880px;margin:0 auto;padding:0 16px}
+.sg-loading{text-align:center;padding:80px 16px;color:#6b6b63}
+
+.sg-top{background:#fff;border-bottom:3px solid var(--brand)}
+.sg-top .sg-wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:68px}
+.sg-top img{height:38px;width:auto;max-width:220px;object-fit:contain}
+.sg-from{font-size:13.5px;color:#5e5e58;text-align:right}
+
+.sg-main{padding-top:26px;padding-bottom:110px}
+.sg-cap{font-size:11.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--brand);font-weight:700;margin:0 0 4px}
+.sg-intro h1{font-size:clamp(22px,4.6vw,30px);line-height:1.2;margin:0 0 6px;color:#1c1c1a}
+.sg-intro p{margin:0 0 18px;color:#4d4d47}
+.sg-done{background:#e7f3ec;border:1px solid #9dcdb0;border-radius:12px;padding:14px 16px;margin:0 0 18px;font-size:15px}
+
+.sg-viewer{position:relative;overflow:hidden;margin:0 auto}
+.sg-viewer .stage{position:absolute;top:0;left:0;width:816px;transform-origin:top left}
+.sg-viewer .page{margin-bottom:16px}
+.initl.sg-added{font-weight:700;color:#0d6b3c}
+
+.sg-panel{background:#fff;border-radius:16px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 10px 30px rgba(0,0,0,.08);padding:24px clamp(16px,4vw,32px) 26px;margin:22px auto 0;max-width:640px;scroll-margin-top:16px}
+.sg-panel h2{margin:0 0 16px;font-size:22px}
+.sg-fld{margin:0 0 16px}
+.sg-fld label,.sg-label{display:block;font-weight:700;font-size:14px;margin:0 0 6px}
+.sg-fld input{width:100%;box-sizing:border-box;font-size:17px;padding:12px 14px;border:1px solid #c9c7bd;border-radius:10px;background:#fff;color:inherit}
+.sg-fld input:focus,.sg-pad:focus-within{outline:2px solid var(--brand);outline-offset:1px}
+.sg-help{font-size:13.5px;color:#6b6b63;margin:0 0 10px}
+
+.sg-opt{border:1px solid #dddbd2;border-radius:12px;padding:12px 14px 6px;margin:0 0 18px}
+.sg-opt legend{font-weight:700;font-size:14px;padding:0 6px}
+.sg-check{display:flex;gap:12px;align-items:flex-start;padding:8px 0;cursor:pointer;font-size:15px}
+.sg-check input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:var(--brand)}
+.sg-check span{flex:1}
+.sg-opt .sg-check{border-bottom:1px solid #eeede6}
+.sg-total{display:flex;justify-content:space-between;padding:10px 0 4px;font-size:16px}
+
+.sg-sighead{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.sg-sighead .sg-label{margin:0}
+.sg-tabs{display:flex;background:#efeee8;border-radius:999px;padding:3px}
+.sg-tabs button{border:0;background:transparent;font:inherit;font-size:13.5px;padding:6px 14px;border-radius:999px;cursor:pointer;color:#4d4d47}
+.sg-tabs button[aria-selected="true"]{background:#fff;color:#1c1c1a;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.sg-pad{position:relative;height:170px;border:1px solid #c9c7bd;border-radius:12px;background:#fcfcfa}
+.sg-pad canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.sg-pad::after{content:"";position:absolute;left:36px;right:20px;bottom:42px;border-bottom:1.5px solid #b9b7ad;pointer-events:none}
+.sg-x{position:absolute;left:14px;bottom:38px;color:#9a988e;font-size:20px;pointer-events:none}
+.sg-hint{position:absolute;left:0;right:0;top:44px;text-align:center;color:#9a988e;font-size:14px;pointer-events:none}
+.sg-clear{position:absolute;right:8px;top:8px;border:0;background:#efeee8;border-radius:999px;font:inherit;font-size:13px;padding:5px 12px;cursor:pointer;z-index:1}
+.sg-pad.typed{display:flex;align-items:flex-end;padding:0 20px 36px 36px}
+.sg-pad.typed input{width:100%;border:0;background:transparent;font:600 clamp(32px,8vw,46px)/1 "Dancing Script",cursive;color:#14213d;outline:0;padding:0}
+
+.sg-consent{font-size:13.5px;color:#4d4d47;background:#f6f5f0;border-radius:10px;padding:12px;margin:4px 0 12px}
+.sg-agree{font-size:14px;margin:0 0 14px}
+.sg-bad{background:#fbe9e5;border-radius:10px;padding:10px 12px;font-size:14.5px;margin:0 0 12px}
+.sg-go{display:block;width:100%;box-sizing:border-box;text-align:center;text-decoration:none;border:0;border-radius:12px;background:var(--brand);color:#fff;font:700 18px/1 Arial,Helvetica,sans-serif;padding:17px;cursor:pointer}
+.sg-go:disabled{opacity:.6;cursor:progress}
+.sg-status{display:block;text-align:center;font-size:14px;color:#6b6b63;margin-top:10px;min-height:1em}
+
+.sg-thanks{text-align:center;padding:8px 0}
+.sg-thanks h2{margin:10px 0 6px}
+.sg-thanks p{margin:0 0 18px;color:#4d4d47}
+.sg-tick{width:56px;height:56px;border-radius:50%;background:var(--brand);margin:0 auto;position:relative}
+.sg-tick::after{content:"";position:absolute;left:20px;top:13px;width:12px;height:24px;border:solid #fff;border-width:0 4px 4px 0;transform:rotate(45deg)}
+
+.sg-jump{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--brand);color:#fff;text-decoration:none;font-weight:700;padding:14px 26px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.22);transition:opacity .2s}
+.sg-jump.hide{opacity:0;pointer-events:none}
+.sg-fine{text-align:center;font-size:12.5px;color:#7a786f;margin:26px 0 0}
+
+.sg-msg{max-width:520px;margin:12vh auto;padding:0 20px;text-align:center}
+.sg-msg h1{font-size:26px;margin:16px 0 8px}
+.sg-msg p{color:#4d4d47}
+.sg-msglogo img{height:40px;width:auto}
+
+/* Signature on the document and the signature record page */
+.sg-esig{display:block;height:46px;width:auto;max-width:260px;margin:0;object-fit:contain}
+.sig .sg-signed{position:relative}
+.sig .sg-signed .sg-esig{position:absolute;left:4px;top:-14px}
+.cert{font-size:13px}
+.cert .cert-h{font-size:22px;margin:0 0 2px}
+.cert .cert-sub{color:#5e5e58;margin:0 0 22px}
+.cert table{width:100%;border-collapse:collapse}
+.cert th,.cert td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid #dddbd2}
+.cert th{width:170px;font-weight:700;color:#3a3a35}
+.cert td .sg-esig{margin:0;height:60px}
+.cert-hash{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;word-break:break-all}
+.cert-foot{margin-top:18px;color:#5e5e58;font-size:12px}

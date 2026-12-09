@@ -41,6 +41,25 @@ Aspire's API field names are matched in one place: the `pick(...)` lists in `sup
 
 Invoice line items only show amounts when the invoice bills the whole job. For progress or partial billing, the builder lists the services without amounts so nothing on the page disagrees with what was billed.
 
+## Online signing
+
+Proposals and change orders can be signed online instead of through Aspire's sign link.
+
+1. In **Email it**, leave **Include a Review & sign button** ticked. The client gets the PDF plus a button.
+2. The button opens `my.newvistaent.com/sign/?t=...`: the document exactly as it was sent (a locked copy), optional
+   add-on checkboxes with a live total, a draw-or-type signature, and an agreement to sign electronically.
+3. On signing, the client gets the signed PDF by email. The rep who sent it and everyone in **Settings → Who hears
+   when a client signs** (Jana to start) get it too, with a reminder to mark it Won in Aspire.
+4. The builder shows Sent → Opened → Signed under Email it, with **Open signed PDF**.
+
+Sending a new sign link for the same document cancels the older link. The signed PDF ends with a signature record
+page: who, when, email, add-ons, total, and a SHA-256 fingerprint of the exact document. IP address and device are
+stored in `doc_signings`. Have your attorney review the consent wording in `supabase/functions/doc-sign/index.ts`
+(`CONSENT`) and the acceptance line on the signing page.
+
+Files: `supabase/functions/doc-sign/`, the `sign` part of `doc-send`, `web/sign/`, `web/assets/docpdf.js`,
+migration `20261209040000_doc_signings.sql` (table, private `signed-docs` storage, the alert list).
+
 ## Not yet
 
 * Work orders and statements (marked "Next phase" in the page).
