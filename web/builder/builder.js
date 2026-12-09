@@ -4,14 +4,14 @@
   var $ = NV.$, esc = NV.esc, sb = NV.sb, app = $("#app");
   var me = null, staff = [], brands = [], intro = "", terms = "", coText = "";
   var CO_DEFAULT = "By signing below, the Client authorizes this change to the original agreement. The scope and price above are added to the work already agreed; all other terms of the original agreement stay the same. Work on this change begins once New Vista receives this signed approval.";
-  var S = { type: "invoice", style: "corp", on: {}, doc: null, preset: null, loading: false, error: "", note: "", moreOpen: false };
+  var S = { type: "invoice", style: "corp", on: {}, doc: null, preset: null, loading: false, error: "", note: "", moreOpen: false, adds: [] };
 
   var TYPES = [["invoice", "Invoice"], ["proposal", "Proposal"], ["changeorder", "Change Order"], ["workorder", "Work Order", 1]];
   var STYLES = [["corp", "Corporate", "Black & white, prints clean"], ["res", "Residential", "Brand color, warmer"]];
   var SECS = {
     invoice: [["detail", "Line-item detail", "Off = one line per job"], ["notes", "Job descriptions", ""], ["po", "PO number", "Hidden when Aspire has none"], ["property", "Service property", ""], ["termsrep", "Terms & sales rep", ""], ["greet", "Thank-you note", "A short line above the items"], ["remit", "Remit-to address", ""]],
-    changeorder: [["reason", "Description", "The change\u2019s write-up from Aspire"], ["scope", "Scope details", "Each service\u2019s description"], ["items", "Item pricing", "Qty, rate and amount per item"], ["summary", "Contract summary", "Original, earlier changes, this change, new total"], ["approval", "Approval & signature", ""]],
-    proposal: [["cover", "Cover page", ""], ["intro", "Intro", ""], ["scope", "Scope details", "Each service's description"], ["items", "Item pricing", "Qty, rate and amount per item"], ["totals", "Totals", ""], ["terms", "Terms & conditions", ""], ["sig", "Signature block", ""]],
+    changeorder: [["reason", "Description", "The change\u2019s write-up from Aspire"], ["scope", "Scope details", "Each service\u2019s description"], ["itemlist", "Plant & item list", "Plants and materials with size and quantity"], ["items", "Item pricing", "Adds rate and amount to the list"], ["summary", "Contract summary", "Original, earlier changes, this change, new total"], ["approval", "Approval & signature", ""]],
+    proposal: [["cover", "Cover page", ""], ["intro", "Intro", ""], ["scope", "Scope details", "Each service's description"], ["itemlist", "Plant & item list", "Plants and materials with size and quantity"], ["items", "Item pricing", "Adds rate and amount to the list"], ["totals", "Totals", ""], ["terms", "Terms & conditions", ""], ["sig", "Signature block", ""]],
   };
   // Extra sections, tucked under "More sections" so the main list stays short.
   var MORE = {
@@ -21,8 +21,8 @@
   };
   var DEF = {
     invoice: { corp: ["notes", "po", "property", "termsrep", "remit"], res: ["detail", "notes", "po", "property", "termsrep", "greet", "remit"] },
-    proposal: { corp: ["cover", "intro", "scope", "totals", "terms", "sig", "optional"], res: ["cover", "intro", "scope", "totals", "terms", "sig", "optional"] },
-    changeorder: { corp: ["reason", "scope", "summary", "approval"], res: ["reason", "scope", "summary", "approval"] },
+    proposal: { corp: ["cover", "intro", "scope", "itemlist", "totals", "terms", "sig", "optional"], res: ["cover", "intro", "scope", "itemlist", "totals", "terms", "sig", "optional"] },
+    changeorder: { corp: ["reason", "scope", "itemlist", "summary", "approval"], res: ["reason", "scope", "itemlist", "summary", "approval"] },
   };
   var FALLBACK_BRANDS = [
     { key: "nv", match: "New Vista", name: "New Vista", legal: "New Vista Enterprises, Inc.", addr: "7558 Mayfield Road\nChesterland, OH 44026", phone: "(216) 291-1100", email: "ar@newvistaent.com", web: "www.newvistaent.com", color: "#B84A35", tint: "#F7ECE8", logo: "assets/logo/nv-horizontal.svg" },
@@ -110,7 +110,7 @@
       '<div class="step"><h2>1 · Document</h2><div class="types" id="types"></div></div>' +
       '<div class="step"><h2>2 · Number from Aspire</h2><form class="look" id="look"><input id="num" inputmode="numeric" autocomplete="off" aria-label="Number"><button class="btn go" type="submit">Load</button></form><div class="look" id="origrow" hidden style="margin-top:8px"><input id="orig" inputmode="numeric" autocomplete="off" aria-label="Original job number" placeholder="Original job # (optional)"></div><div id="brandline"></div></div>' +
       '<div class="step"><h2>3 · Style</h2><div class="styles" id="styles"></div></div>' +
-      '<div class="step"><h2>4 · Sections</h2><div class="secs" id="secs"></div></div>' +
+      '<div class="step"><h2>4 · Sections</h2><div class="secs" id="secs"></div><div id="adds"></div></div>' +
       '<div class="preset" id="preset"></div>' +
       '<div class="step"><button class="btn warm" type="button" id="print" style="width:100%">Print or save as PDF</button><p class="note" style="margin-top:8px">In the print window, choose “Save as PDF” to attach it to an email.</p></div>' +
       '</aside><section class="desk" aria-label="Preview"><div class="dhead"><span id="summary"></span><span id="raw-link"></span></div><div id="rawbox"></div><div id="scaler"><div class="stage" id="stage"></div></div></section></div>';
@@ -128,13 +128,21 @@
     var t = e.target.closest("[data-type]"), st = e.target.closest("[data-style]");
     if (t && !t.disabled) {
       if (S.type === t.dataset.type) return;
-      S.type = t.dataset.type; S.doc = null; S.preset = null; S.error = ""; S.note = ""; $("#num").value = ""; $("#orig").value = ""; applyDefaults(); render();
+      S.type = t.dataset.type; S.doc = null; S.preset = null; S.error = ""; S.note = ""; S.adds = []; $("#num").value = ""; $("#orig").value = ""; applyDefaults(); render();
       history.replaceState(null, "", location.pathname + "?type=" + S.type);
     }
     if (st) { S.style = st.dataset.style; if (!S.preset) applyDefaults(true); render(); }
     if (e.target.id === "save") savePreset();
     if (e.target.id === "clear") clearPreset();
     if (e.target.id === "rawbtn") showRaw();
+    var rm = e.target.closest("[data-rmadd]");
+    if (rm) {
+      var id = rm.dataset.rmadd;
+      sb.from("doc_additions").delete().eq("id", id).then(function (r) {
+        if (r && r.error) return NV.toast("Couldn't remove it: " + r.error.message);
+        S.adds = S.adds.filter(function (a) { return String(a.id) !== id; }); render();
+      });
+    }
   }
   function onChange(e) {
     if (e.target.id === "note") return;
@@ -158,6 +166,8 @@
       S.doc = await NV.fn("doc-builder", { kind: S.type, number: +num, original: orig ? +orig : undefined });
       var p = await sb.from("doc_presets").select("*").eq("client_key", S.doc.client.key).eq("doc_type", S.type).maybeSingle();
       S.preset = p.data || null;
+      S.adds = [];
+      if (S.type !== "invoice") S.adds = (await sb.from("doc_additions").select("*").eq("opportunity_id", S.doc.id).order("created_at")).data || [];
       if (S.preset) { S.style = S.preset.style; S.on = {}; (S.preset.sections || []).forEach(function (k) { S.on[k] = true; }); }
       else applyDefaults();
       history.replaceState(null, "", location.pathname + "?type=" + S.type + "&n=" + num);
@@ -184,6 +194,35 @@
       var r = await NV.fn("doc-builder", { kind: S.type, number: +S.doc.number, original: S.doc.original ? +S.doc.original.number : undefined, debug: true });
       box.innerHTML = '<details class="raw" open><summary>Aspire’s raw fields for this ' + esc(S.type) + " (admins only)</summary><pre>" + esc(JSON.stringify(r.raw, null, 2)) + "</pre></details>";
     } catch (e) { box.innerHTML = '<p class="bad" style="max-width:816px;margin:0 auto 12px">' + esc(e.message) + "</p>"; }
+  }
+
+  // Plants or items that aren't on the Aspire estimate (saved with this proposal, no prices).
+  function addsPanel() {
+    var el = $("#adds"), d = S.doc;
+    if (!el) return;
+    if (!d || S.type === "invoice" || !S.on.itemlist || !d.services.length) { el.innerHTML = ""; return; }
+    var svcs = d.services, guess = svcs.find(function (x) { return /plant/i.test(x.name); }) || svcs[0];
+    el.innerHTML = '<details class="more" id="addbox"' + (S.addOpen ? " open" : "") + "><summary>Add plants not in Aspire</summary>" +
+      (S.adds.length ? '<ul class="addl">' + S.adds.map(function (a) {
+        return "<li><span><b>" + esc(a.name) + "</b> \u00b7 " + esc(+Number(a.qty).toFixed(2)) + " " + esc(a.unit) + "<small>" + esc(a.service_name) + "</small></span>" + '<button type="button" class="btn small quiet" data-rmadd="' + esc(a.id) + '" aria-label="Remove ' + esc(a.name) + '">Remove</button></li>';
+      }).join("") + "</ul>" : "") +
+      '<form id="addf" class="grid" style="margin-top:10px">' +
+      '<div class="fld"><label for="a-svc">Add to</label><select id="a-svc">' + svcs.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x === guess ? " selected" : "") + ">" + esc(x.name) + "</option>"; }).join("") + "</select></div>" +
+      '<div class="fld"><label for="a-name">Plant and size</label><input id="a-name" placeholder="e.g. Annabelle Hydrangea - #3 Container" autocomplete="off"></div>' +
+      '<div class="grid g2"><div class="fld"><label for="a-qty">Quantity</label><input id="a-qty" inputmode="decimal" value="1"></div><div class="fld"><label for="a-unit">Unit</label><input id="a-unit" value="Each"></div></div>' +
+      '<button class="btn go" type="submit">Add to the list</button>' +
+      '<p class="note">Saved with this proposal. Prices come only from Aspire, so make sure the service price covers anything you add here.</p></form></details>';
+    var box = $("#addbox"); box.addEventListener("toggle", function () { S.addOpen = box.open; });
+    $("#addf").addEventListener("submit", async function (e) {
+      e.preventDefault();
+      var name = $("#a-name").value.trim(), qty = parseFloat($("#a-qty").value) || 1, unit = $("#a-unit").value.trim() || "Each", sid = $("#a-svc").value;
+      if (!name) return NV.toast("Type the plant name and size.");
+      var svc = svcs.find(function (x) { return String(x.id) === sid; });
+      var r = await sb.from("doc_additions").insert({ opportunity_id: d.id, service_id: +sid, service_name: svc ? svc.name : "", name: name, qty: qty, unit: unit, added_by: me.name }).select().single();
+      if (r.error) return NV.toast("Couldn't add it: " + r.error.message);
+      S.adds.push(r.data); render(); NV.toast("Added " + name + ".");
+      setTimeout(function () { var n = $("#a-name"); if (n) n.focus(); }, 0);
+    });
   }
 
   // Does Aspire have anything for this extra on the loaded document?
@@ -223,6 +262,7 @@
         (S.on.note ? '<div class="fld" style="margin-top:10px"><label for="note">Your note</label><textarea id="note" rows="3" placeholder="e.g. Thanks for the quick turnaround on approvals, Bob.">' + esc(S.note) + "</textarea><p class=\"help\">Prints on this copy only. Not saved with the client setup.</p></div>" : "") +
         "</details>" : "");
     var more = $("#more"); if (more) more.addEventListener("toggle", function () { S.moreOpen = more.open; });
+    addsPanel();
     var who = d ? (d.client.name || "this client") : "";
     $("#preset").innerHTML = !d ? "<b>Saved client setups</b>Load a document to see or save this client’s setup."
       : "<b>" + (S.preset ? "Using " + esc(who) + "’s saved setup" : "No saved setup for " + esc(who)) + "</b>" +
@@ -306,15 +346,26 @@
     return out;
   }
 
+  // Plants and materials only: crews' labor and equipment stay off the client's list.
+  // Then anything staff added in the builder for this service.
+  function listItems(svc) {
+    var its = svc.items || [], typed = its.some(function (it) { return it.type; });
+    var keep = its.filter(function (it) { return typed ? /material|plant|kit/i.test(it.type) : !/labor|equipment|crew|hours?\b/i.test(it.name + " " + it.unit); });
+    var adds = (S.adds || []).filter(function (a) { return String(a.service_id) === String(svc.id); }).map(function (a) { return { name: a.name, qty: a.qty, unit: a.unit, added: true }; });
+    return keep.concat(adds);
+  }
+
   function servicesHtml(list, initials) {
     var on = S.on, out = "", lastGroup = null;
     list.forEach(function (s) {
       if (s.group && s.group !== lastGroup) { out += '<div class="grp">' + esc(s.group) + "</div>"; lastGroup = s.group; }
       out += '<div class="svcb"><span>' + esc(s.name) + "</span><span>" + money(s.amount) + "</span></div>";
       if (on.scope && s.description) out += '<div class="rich">' + safeHtml(s.description) + "</div>";
-      if (on.items && s.items.length) {
-        out += '<table class="li" style="margin:6px 0 4px"><tbody>' + s.items.map(function (it) {
-          return '<tr class="it"><td>' + esc(it.name) + '</td><td class="n">' + (it.qty ? esc(+it.qty.toFixed(2)) + " " + esc(it.unit) : "") + '</td><td class="n">' + (it.rate ? money(it.rate) : "") + '</td><td class="n">' + (it.amount ? money(it.amount) : "") + "</td></tr>";
+      var list = (on.itemlist || on.items) ? listItems(s) : [];
+      if (list.length) {
+        out += '<table class="li plist"><tbody>' + list.map(function (it) {
+          return '<tr class="it"><td>' + esc(it.name) + '</td><td class="n">' + (it.qty ? esc(+Number(it.qty).toFixed(2)) : "") + '</td><td class="u">' + esc(it.unit || "") + "</td>" +
+            (on.items ? '<td class="n">' + (it.rate ? money(it.rate) : "") + '</td><td class="n">' + (it.amount ? money(it.amount) : "") + "</td>" : "") + "</tr>";
         }).join("") + "</tbody></table>";
       }
       if (initials) out += '<p class="initl">Initial to add this: ________</p>';

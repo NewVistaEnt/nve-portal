@@ -89,6 +89,7 @@ async function services(oppId: number) {
       .sort((a, b) => n(a.SortOrder) - n(b.SortOrder))
       .map((it) => ({
         name: s(pick(it, "DisplayName", "ItemName", "CatalogItemName", "Description")),
+        type: s(pick(it, "ItemType", "ItemTypeName", "CatalogItemType", "CatalogItemTypeName")),
         qty: n(pick(it, "ItemQuantity", "Quantity", "ExtendedQuantity", "Occur")),
         unit: s(pick(it, "ItemUnitTypeName", "UnitTypeName", "AllocationUnitTypeName")),
         rate: n(pick(it, "PerPriceOverride", "PerPrice", "UnitPrice")),
