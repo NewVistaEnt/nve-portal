@@ -376,7 +376,8 @@
         '<img class="clogo lg" src="' + esc(NV.root + b.logo) + '" alt="' + esc(b.name) + ' logo"></div>';
     }
     var main = d.services.filter(function (x) { return !x.optional; }), opt = d.services.filter(function (x) { return x.optional; });
-    var groups = servicesHtml(main);
+    // The last service travels with the totals so the total never lands on a page by itself.
+    var groups = servicesHtml(main.slice(0, -1)), lastSvc = servicesHtml(main.slice(-1));
     var optional = on.optional && opt.length ? '<div class="terms"><h4>Optional add-ons</h4><p>Not included in the total above. Initial any you\u2019d like to add.</p></div>' + servicesHtml(opt, true) : "";
     out += '<div class="page ' + (res ? "res" : "corp") + '" style="--b:' + esc(b.color) + ";--bt:" + esc(b.tint) + '">' + header(b, "PROPOSAL", res) +
       '<div style="display:flex;justify-content:flex-end"><div class="meta"><b>Proposal #' + esc(d.number) + "</b>" + (d.date ? "<br>" + esc(longDate(d.date)) : "") + (on.contract && d.contract ? "<br>Contract # " + esc(d.contract) : "") + "</div></div>" +
@@ -385,8 +386,8 @@
       '<div class="ptitle">' + esc(d.title) + "</div>" + datesLine(d) + noteBlock() +
       (on.intro && intro ? '<div class="rich">' + wording(intro) + "</div>" : "") +
       (d.description ? '<div class="rich">' + safeHtml(d.description) + "</div>" : "") +
-      groups +
-      (on.totals ? '<div class="tot" style="margin-top:26px;border-top:1px solid #cfcbc4;padding-top:10px"><div><span>Subtotal</span><span>' + money(d.subtotal) + "</span></div><div><span>Estimated tax</span><span>" + money(d.tax) + '</span></div><div class="due"><span>Total</span><span>' + money(d.total) + "</span></div></div>" : "") + optional +
+      groups + '<div class="endkeep">' + lastSvc +
+      (on.totals ? '<div class="tot" style="margin-top:26px;border-top:1px solid #cfcbc4;padding-top:10px"><div><span>Subtotal</span><span>' + money(d.subtotal) + "</span></div><div><span>Estimated tax</span><span>" + money(d.tax) + '</span></div><div class="due"><span>Total</span><span>' + money(d.total) + "</span></div></div>" : "") + "</div>" + optional +
       (on.terms && terms ? '<div class="terms">' + wording(chosenTerms()) + "</div>" : "") +
       (on.sig ? '<div class="sigblock terms"><h4>Acceptance of Proposal</h4><p>By signing below, the Client accepts this proposal, including the scope, price and terms above.</p><div class="sig"><div><div class="ln"></div>' + esc(rep.name || "") + "<br>" + esc(b.legal) + '<br><br>Date</div><div><div class="ln"></div>' + esc(place) + "<br><br><br>Date</div></div></div>" : "") +
       '<div class="foot">' + esc(b.legal) + " · " + esc(String(b.addr).replace("\n", " · ")) + " · " + esc(b.phone) + " · " + esc(b.web) + "</div></div>";
@@ -562,11 +563,11 @@
     var y = window.scrollY; window.scrollTo(0, 0);
     try {
       var uri = await lib().set({
-        margin: 0, filename: docName() + ".pdf",
+        margin: [54, 0, 54, 0], filename: docName() + ".pdf",
         image: { type: "jpeg", quality: 0.92 },
         html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", windowWidth: 816, scrollX: 0, scrollY: 0, x: 0, y: 0 },
         jsPDF: { unit: "px", format: [816, 1056], hotfixes: ["px_scaling"] },
-        pagebreak: { mode: ["css", "legacy"], before: ".page + .page", avoid: [".keep", "tr", "li", ".rich p", ".terms > p", ".sigblock", ".tot", ".aging", ".initl"] },
+        pagebreak: { mode: ["css", "legacy"], before: ".page + .page", avoid: [".keep", ".endkeep", "tr", "li", ".rich p", ".terms > p", ".sigblock", ".tot", ".aging", ".initl"] },
       }).from(box).outputPdf("datauristring");
       return uri.split(",")[1];
     } finally { window.scrollTo(0, y); }
