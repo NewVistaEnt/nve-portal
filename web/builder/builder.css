@@ -242,3 +242,11 @@ ul.addl li{font-size:13px}
 .pdfwrap{margin:0;padding:0}
 .pdfwrap .page{min-height:0;width:816px}
 .pdfwrap .page.cover{height:1040px;min-height:0}
+/* Aspire stores each description line as its own paragraph: keep them close together */
+.rich p{margin:0 0 4px}
+.rich p:empty{margin:0 0 8px}
+.rich{margin-bottom:6px}
+/* PDF-only helpers */
+.pdfwrap ul.one{margin:0 0 0 18px;padding:0}
+.pdfwrap .terms ul.one li{margin:0 0 5px}
+.pdfwrap .rich ul.one li{margin:2px 0}
