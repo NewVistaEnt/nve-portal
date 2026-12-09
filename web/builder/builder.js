@@ -192,7 +192,18 @@
     var box = $("#rawbox"); box.innerHTML = '<p class="note" style="max-width:816px;margin:0 auto 12px">Loading Aspire’s fields…</p>';
     try {
       var r = await NV.fn("doc-builder", { kind: S.type, number: +S.doc.number, original: S.doc.original ? +S.doc.original.number : undefined, debug: true });
-      box.innerHTML = '<details class="raw" open><summary>Aspire’s raw fields for this ' + esc(S.type) + " (admins only)</summary><pre>" + esc(JSON.stringify(r.raw, null, 2)) + "</pre></details>";
+      // Quick check of services and their items, the part that's hardest to read in the raw data.
+      var svcs = (r.raw && r.raw.svcs) || [], items = (r.raw && r.raw.items) || [];
+      var first = items[0] || {}, typeKeys = Object.keys(first).filter(function (k) { return /type|kind|categ/i.test(k); });
+      var rows = svcs.map(function (x) {
+        var id = x.OpportunityServiceID, mine = items.filter(function (it) { return it.OpportunityServiceID === id; });
+        var shown = (S.doc.services.find(function (y) { return String(y.id) === String(id); }) || { items: [] });
+        return "<tr><td>" + esc(id) + "</td><td>" + esc(x.DisplayName || x.ServiceName || "") + '</td><td class="n">' + mine.length + '</td><td class="n">' + listItems(shown).length + "</td><td>" + esc(mine.slice(0, 3).map(function (it) { return typeKeys.map(function (k) { return k + "=" + it[k]; }).join(" "); }).join(" | ")) + "</td></tr>";
+      }).join("");
+      box.innerHTML = '<div class="diag"><b>Services check</b><p>Services: ' + svcs.length + " · Items from Aspire: " + items.length + " · Builder services: " + S.doc.services.map(function (x) { return esc(x.name) + " (id " + esc(x.id) + ", " + x.items.length + " items)"; }).join(", ") + "</p>" +
+        '<table class="li"><thead><tr><th>Service ID</th><th>Name</th><th class="n">Aspire items</th><th class="n">On the list</th><th>Type fields</th></tr></thead><tbody>' + rows + "</tbody></table>" +
+        "<p>Item fields: " + esc(Object.keys(first).join(", ") || "none") + "</p></div>" +
+        '<details class="raw"><summary>Aspire’s raw fields for this ' + esc(S.type) + " (admins only)</summary><pre>" + esc(JSON.stringify(r.raw, null, 2)) + "</pre></details>";
     } catch (e) { box.innerHTML = '<p class="bad" style="max-width:816px;margin:0 auto 12px">' + esc(e.message) + "</p>"; }
   }
 
