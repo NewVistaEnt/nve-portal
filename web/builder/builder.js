@@ -299,7 +299,7 @@
       var key = x[0] === "itemlist" ? "listOpen" : x[0] === "terms" && S.type === "proposal" ? "termOpen" : "";
       if (!key || !d || !S.on[x[0]]) return '<div class="srow">' + lab + "</div>";
       var open = Boolean(S[key]);
-      return '<div class="srow">' + lab + '<button type="button" class="exp" data-exp="' + key + '" aria-expanded="' + open + '" aria-label="' + (open ? "Hide" : "Show") + " " + esc(x[1]) + ' options">' + (open ? "\u2212" : "+") + "</button></div>";
+      return '<div class="srow">' + lab + '<button type="button" class="exp" data-exp="' + key + '" aria-expanded="' + open + '" aria-label="' + (open ? "Hide" : "Show") + " " + esc(x[1]) + ' options">' + "</button></div>";
     };
     var extras = MORE[S.type] || [];
     $("#secs").innerHTML = SECS[S.type].map(function (x) { return box(x) + (x[0] === "itemlist" ? '<div id="adds"></div>' : "") + (x[0] === "terms" ? '<div id="tchoose" class="nest"></div>' : ""); }).join("") +
