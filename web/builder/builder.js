@@ -202,7 +202,9 @@
       }).join("");
       box.innerHTML = '<div class="diag"><b>Services check</b><p>Services: ' + svcs.length + " · Items from Aspire: " + items.length + " · Builder services: " + S.doc.services.map(function (x) { return esc(x.name) + " (id " + esc(x.id) + ", " + x.items.length + " items)"; }).join(", ") + "</p>" +
         '<table class="li"><thead><tr><th>Service ID</th><th>Name</th><th class="n">Aspire items</th><th class="n">On the list</th><th>Type fields</th></tr></thead><tbody>' + rows + "</tbody></table>" +
-        "<p>Item fields: " + esc(Object.keys(first).join(", ") || "none") + "</p></div>" +
+        "<p>Item fields: " + esc(Object.keys(first).join(", ") || "none") + "</p>" +
+        "<p>Added in the builder: " + S.adds.length + (S.adds.length ? " (" + S.adds.map(function (x) { return esc(x.name) + " \u2192 service " + esc(x.service_id); }).join(", ") + ")" : "") + "</p>" +
+        ((r.raw && r.raw.itemErrors && r.raw.itemErrors.length) ? '<p style="color:#B4502E">Aspire errors: ' + esc(r.raw.itemErrors.slice(0, 4).join(" | ")) + "</p>" : "") + "</div>" +
         '<details class="raw"><summary>Aspire’s raw fields for this ' + esc(S.type) + " (admins only)</summary><pre>" + esc(JSON.stringify(r.raw, null, 2)) + "</pre></details>";
     } catch (e) { box.innerHTML = '<p class="bad" style="max-width:816px;margin:0 auto 12px">' + esc(e.message) + "</p>"; }
   }
