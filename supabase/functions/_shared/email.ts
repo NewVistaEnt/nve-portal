@@ -10,6 +10,7 @@ export interface Mail {
   cc?: string[];
   bcc?: string[];
   replyTo?: string;
+  attachments?: { filename: string; content: string }[];  // content = base64
 }
 
 const list = (v?: string | string[]) => (v ? (Array.isArray(v) ? v : [v]) : []).filter(Boolean);
@@ -26,6 +27,7 @@ export async function sendMail(m: Mail) {
       reply_to: m.replyTo || undefined,
       subject: m.subject,
       html: m.html,
+      attachments: m.attachments?.length ? m.attachments : undefined,
     }),
   });
   if (!r.ok) throw new Error(`Email failed (${r.status}): ${await r.text()}`);

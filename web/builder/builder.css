@@ -235,3 +235,10 @@ ul.addl li{font-size:13px}
 .pg-top .lcol .grid2{margin:24px 0 0}
 .pg-top .brand .meta{margin-top:2px}
 .pg-top+*{margin-top:26px}
+.sendrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sendrow .btn{padding:11px 12px;font-size:14px}
+.wd .help{font-size:12px}
+.pdfwrap .page{box-shadow:none;margin:0}
+.pdfwrap{margin:0;padding:0}
+.pdfwrap .page{min-height:0;width:816px}
+.pdfwrap .page.cover{height:1040px;min-height:0}

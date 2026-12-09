@@ -112,12 +112,13 @@
       '<div class="step"><h2>3 · Style</h2><div class="styles" id="styles"></div></div>' +
       '<div class="step"><h2>4 · Sections</h2><div class="secs" id="secs"></div></div>' +
       '<div class="preset" id="preset"></div>' +
-      '<div class="step"><button class="btn warm" type="button" id="print" style="width:100%">Print or save as PDF</button><p class="note" style="margin-top:8px">In the print window, choose “Save as PDF” to attach it to an email.</p></div>' +
+      '<div class="step"><div class="sendrow"><button class="btn warm" type="button" id="email">Email it</button><button class="btn" type="button" id="print">Print or PDF</button></div><p class="note" style="margin-top:8px">Email it sends a PDF from your address. Replies come to you.</p></div>' +
       '</aside><section class="desk" aria-label="Preview"><div class="dhead"><span id="summary"></span><span id="raw-link"></span></div><div id="rawbox"></div><div id="scaler"><div class="stage" id="stage"></div></div></section></div>';
     $("#out").onclick = signOut;
     if ($("#wbtn")) $("#wbtn").onclick = openWording;
     $("#look").addEventListener("submit", function (e) { e.preventDefault(); load(); });
     $("#print").onclick = function () { if (!S.doc) return NV.toast("Load a document first."); window.print(); };
+    $("#email").onclick = function () { if (!S.doc) return NV.toast("Load a document first."); openEmail(); };
     app.addEventListener("click", onClick);
     app.addEventListener("change", onChange);
     app.addEventListener("input", function (e) { if (e.target.id === "note") { S.note = e.target.value; paper(); } });
@@ -507,6 +508,73 @@
     if (!S.doc) { st.style.transform = "none"; st.style.width = "100%"; sc.style.height = "auto"; return; }
     var k = Math.min(1, sc.clientWidth / 816);
     st.style.width = "816px"; st.style.transform = "scale(" + k + ")"; sc.style.height = st.scrollHeight * k + "px";
+  }
+
+  // ---------- email ----------
+  var pdfLib = null;
+  function loadPdfLib() {
+    if (pdfLib) return pdfLib;
+    pdfLib = new Promise(function (ok, no) {
+      var sc = document.createElement("script");
+      sc.src = "https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js";
+      sc.onload = function () { ok(window.html2pdf); }; sc.onerror = function () { pdfLib = null; no(new Error("Couldn't load the PDF maker. Check your connection and try again.")); };
+      document.head.appendChild(sc);
+    });
+    return pdfLib;
+  }
+  function docName() {
+    var d = S.doc, label = { invoice: "Invoice", proposal: "Proposal", changeorder: "Change Order" }[S.type];
+    return label + " " + d.number + (d.title ? " - " + d.title : d.client && d.client.name ? " - " + d.client.name : "");
+  }
+  // Renders the pages at full size off screen and turns them into a letter-size PDF (base64).
+  async function makePdf() {
+    var lib = await loadPdfLib();
+    // The PDF maker draws SVG logos poorly; use the PNG copy of the same logo.
+    var html = '<div class="pdfwrap" style="width:816px;background:#fff">' + $("#stage").innerHTML.replace(/nv-horizontal\.svg/g, "nv-horizontal.png") + "</div>";
+    var y = window.scrollY; window.scrollTo(0, 0);
+    var uri = await lib().set({
+      margin: 0, filename: docName() + ".pdf",
+      image: { type: "jpeg", quality: 0.92 },
+      html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff", windowWidth: 816, scrollX: 0, scrollY: 0, x: 0, y: 0 },
+      jsPDF: { unit: "px", format: [816, 1056], hotfixes: ["px_scaling"] },
+      pagebreak: { mode: ["css", "avoid-all"], before: ".page + .page", avoid: [".svcb", "tr", "li", ".terms p", ".sigblock", ".tot", ".aging"] },
+    }).from(html, "string").outputPdf("datauristring");
+    window.scrollTo(0, y);
+    return uri.split(",")[1];
+  }
+  function defaultMessage() {
+    var d = S.doc, first = (d.bill && d.bill[0] ? String(d.bill[0]).split(" ")[0] : "") || "there";
+    if (S.type === "invoice") return "Hi " + first + ",\n\nAttached is invoice #" + d.number + ". Questions about it? Just reply to this email.\n\nThank you.";
+    if (S.type === "changeorder") return "Hi " + first + ",\n\nAttached is change order #" + d.number + " for your project. Take a look, sign where marked, and send it back when you\u2019re ready.\n\nAny questions, just reply.";
+    return "Hi " + first + ",\n\nAttached is your proposal for " + (d.title || "your project") + ". Take your time with it. When you\u2019re ready, sign the last page and send it back, or reply with any questions.\n\nLooking forward to it.";
+  }
+  function openEmail() {
+    var d = S.doc, b = brandFor(d.branch);
+    var dlg = document.createElement("dialog"); dlg.className = "wd";
+    dlg.innerHTML = '<form method="dialog" class="card" style="box-shadow:none;border:0"><div class="cardh"><h2>Email ' + esc(docName()) + '</h2><button class="btn small quiet" value="cancel">Close</button></div><div class="cardb">' +
+      '<div class="fld"><label for="m-to">To</label><input id="m-to" type="text" inputmode="email" autocomplete="off" value="' + esc(d.contact && d.contact.email || "") + '" placeholder="client@example.com"><p class="help">Separate more than one address with commas.</p></div>' +
+      '<div class="fld"><label for="m-cc">Cc (optional)</label><input id="m-cc" type="text" inputmode="email" autocomplete="off"></div>' +
+      '<div class="fld"><label for="m-sub">Subject</label><input id="m-sub" type="text" value="' + esc(docName() + " \u00b7 " + b.name) + '"></div>' +
+      '<div class="fld"><label for="m-msg">Message</label><textarea id="m-msg" rows="7">' + esc(defaultMessage()) + '</textarea><p class="help">Your name, title and phone are added below it. The PDF is attached exactly as you see it.</p></div>' +
+      '<div class="bad" id="m-bad" hidden role="alert"></div>' +
+      '<div style="display:flex;gap:10px;align-items:center"><button class="btn warm" type="button" id="m-send">Send</button><span class="note" id="m-status"></span></div></div></form>';
+    document.body.appendChild(dlg);
+    var bad = $("#m-bad", dlg), st = $("#m-status", dlg), go = $("#m-send", dlg);
+    go.onclick = async function () {
+      bad.hidden = true;
+      var to = $("#m-to", dlg).value.trim();
+      if (!to) { bad.textContent = "Add the client's email address."; bad.hidden = false; return; }
+      go.disabled = true; st.textContent = "Making the PDF\u2026";
+      try {
+        var pdf = await makePdf();
+        st.textContent = "Sending\u2026";
+        var r = await NV.fn("doc-send", { to: to, cc: $("#m-cc", dlg).value, subject: $("#m-sub", dlg).value, message: $("#m-msg", dlg).value, filename: docName() + ".pdf", pdf: pdf, kind: S.type, number: d.number, brand: { name: b.name, legal: b.legal, phone: b.phone, web: b.web } });
+        dlg.close(); NV.toast("Sent to " + r.to.join(", ") + ". A copy is in your inbox.");
+      } catch (e) { bad.textContent = e.message; bad.hidden = false; st.textContent = ""; go.disabled = false; }
+    };
+    dlg.addEventListener("close", function () { dlg.remove(); });
+    dlg.showModal();
+    setTimeout(function () { var t = $("#m-to", dlg); (t.value ? $("#m-msg", dlg) : t).focus(); }, 0);
   }
 
   // ---------- wording (admins) ----------

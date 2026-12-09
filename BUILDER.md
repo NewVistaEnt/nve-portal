@@ -11,7 +11,7 @@ One place to make proposals and invoices from Aspire data, in a corporate (black
 3. Choose **Corporate** or **Residential**, tick the sections you want. **More sections** opens extras: account aging, work dates, contract number, tax breakdown, client phone and email, optional add-ons with initials, estimated dates, project manager, and a personal note for that copy only. If Aspire has nothing for an extra on that job, the box says so.
 4. **Plant & item list** shows each service's plants and materials (name and size, quantity, unit) from the Aspire estimate; labor and equipment stay off. **Detailed lists** chooses which services show their list (plant services by default; choices are saved per proposal). **Terms & conditions → Choose sections** picks which terms sections print (each "## " heading in the Wording is one checkbox; plant warranty starts on only when the proposal has a planting/lawn service). **Add plants not in Aspire** adds extra rows to a service, saved with that proposal. They carry no price, so the Aspire service price has to cover them.
 5. **Save for this client** remembers the look and sections for that billing company or contact. The next person who builds that client's document starts there.
-6. **Print or save as PDF.** In the print window choose "Save as PDF" to attach it to an email.
+6. **Email it** makes a PDF of the document and emails it from your address (`doc-send` function, through the portal's Resend setup). The client's email fills in from Aspire; replies come to you and you get a copy. **Print or PDF** still opens the print window.
 
 Admins also get **Wording** (edit the proposal intro and terms, and the change-order approval text; every new proposal uses it right away) and **Show Aspire fields** (the raw Aspire data behind the document, for checking).
 
@@ -45,5 +45,5 @@ Invoice line items only show amounts when the invoice bills the whole job. For p
 
 * Work orders and statements (marked "Next phase" in the page).
 * Change orders: the link to the original job uses Aspire's master/parent opportunity field. If the summary doesn't appear on its own, check **Show Aspire fields** for the field that holds the original job and add it to `MASTER_KEYS` in the function.
-* Sending from the builder and e-signature. For now: save as PDF and email it.
+* E-signature. For now the client signs the PDF and sends it back.
 * Marking a proposal Won in Aspire: Aspire's API doesn't offer that yet; do it in Aspire.
