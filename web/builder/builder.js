@@ -217,9 +217,9 @@
       var none = d && !has(x[0], d);
       return '<label><input type="checkbox" data-sec="' + x[0] + '"' + (S.on[x[0]] ? " checked" : "") + "><span>" + x[1] + (none ? "<small>Nothing in Aspire for this one</small>" : x[2] ? "<small>" + x[2] + "</small>" : "") + "</span></label>";
     };
-    var extras = MORE[S.type] || [], onCount = extras.filter(function (x) { return S.on[x[0]]; }).length;
+    var extras = MORE[S.type] || [];
     $("#secs").innerHTML = SECS[S.type].map(box).join("") +
-      (extras.length ? '<details class="more" id="more"' + (S.moreOpen ? " open" : "") + "><summary>More sections" + (onCount ? " <span>(" + onCount + " on)</span>" : "") + "</summary>" + extras.map(box).join("") +
+      (extras.length ? '<details class="more" id="more"' + (S.moreOpen ? " open" : "") + "><summary>More sections</summary>" + extras.map(box).join("") +
         (S.on.note ? '<div class="fld" style="margin-top:10px"><label for="note">Your note</label><textarea id="note" rows="3" placeholder="e.g. Thanks for the quick turnaround on approvals, Bob.">' + esc(S.note) + "</textarea><p class=\"help\">Prints on this copy only. Not saved with the client setup.</p></div>" : "") +
         "</details>" : "");
     var more = $("#more"); if (more) more.addEventListener("toggle", function () { S.moreOpen = more.open; });
