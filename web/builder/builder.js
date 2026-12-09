@@ -491,6 +491,14 @@
     stage.innerHTML = S.type === "invoice" ? invoicePage(d, b, res) : S.type === "changeorder" ? changeOrderPage(d, b, res) : proposalPages(d, b, res);
     $("#summary").textContent = (res ? "Residential " : "Corporate ") + ({ invoice: "invoice", proposal: "proposal", changeorder: "change order" }[S.type]) + " · " + b.name + " · " + (d.client.name || "");
     document.title = ({ invoice: "Invoice ", proposal: "Proposal ", changeorder: "Change Order " }[S.type]) + d.number + " · " + (d.client.name || "New Vista");
+    // Pull the address blocks up into the header's left column, and the number/date under the logo.
+    Array.prototype.forEach.call(stage.querySelectorAll(".page"), function (pg) {
+      var top = pg.querySelector(".pg-top"); if (!top) return;
+      var brand = top.querySelector(".brand"), from = top.querySelector(".from"), row = top.nextElementSibling, grid = pg.querySelector(".grid2");
+      if (row && !row.classList.contains("grid2") && row.querySelector(".meta")) { brand.appendChild(row.querySelector(".meta")); row.remove(); }
+      var left = document.createElement("div"); left.className = "lcol";
+      top.insertBefore(left, top.firstChild); left.appendChild(from); if (grid) left.appendChild(grid);
+    });
     fit();
   }
 

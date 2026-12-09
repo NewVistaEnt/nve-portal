@@ -229,3 +229,9 @@ ul.addl li{font-size:13px}
 .grid2{display:flex;flex-direction:column;align-items:flex-start;gap:16px;margin:26px 0 22px}
 .grid2>div:last-child{min-width:0;max-width:none}
 .grid2 .kv{margin-top:12px}
+
+/* Header: left column = company, billing, property; right column = logo, title, number, date */
+.pg-top .lcol{min-width:0}
+.pg-top .lcol .grid2{margin:24px 0 0}
+.pg-top .brand .meta{margin-top:2px}
+.pg-top+*{margin-top:26px}
