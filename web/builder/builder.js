@@ -110,7 +110,7 @@
       '<div class="step"><h2>1 · Document</h2><div class="types" id="types"></div></div>' +
       '<div class="step"><h2>2 · Number from Aspire</h2><form class="look" id="look"><input id="num" inputmode="numeric" autocomplete="off" aria-label="Number"><button class="btn go" type="submit">Load</button></form><div class="look" id="origrow" hidden style="margin-top:8px"><input id="orig" inputmode="numeric" autocomplete="off" aria-label="Original job number" placeholder="Original job # (optional)"></div><div id="brandline"></div></div>' +
       '<div class="step"><h2>3 · Style</h2><div class="styles" id="styles"></div></div>' +
-      '<div class="step"><h2>4 · Sections</h2><div class="secs" id="secs"></div><div id="adds"></div></div>' +
+      '<div class="step"><h2>4 · Sections</h2><div class="secs" id="secs"></div></div>' +
       '<div class="preset" id="preset"></div>' +
       '<div class="step"><button class="btn warm" type="button" id="print" style="width:100%">Print or save as PDF</button><p class="note" style="margin-top:8px">In the print window, choose “Save as PDF” to attach it to an email.</p></div>' +
       '</aside><section class="desk" aria-label="Preview"><div class="dhead"><span id="summary"></span><span id="raw-link"></span></div><div id="rawbox"></div><div id="scaler"><div class="stage" id="stage"></div></div></section></div>';
@@ -225,8 +225,8 @@
       var n = listItems(x).length;
       return '<label><input type="checkbox" data-list="' + esc(x.id) + '"' + (listOn(x) ? " checked" : "") + "><span>" + esc(x.name) + "<small>" + (n ? n + (n === 1 ? " item" : " items") : "No items in Aspire") + "</small></span></label>";
     }).join("");
-    el.innerHTML = '<details class="more" id="listbox"' + (S.listOpen ? " open" : "") + '><summary>Detailed lists</summary><p class="note" style="margin:2px 0 6px">Tick the services that should show their plant or item list.</p><div class="secs">' + choices + "</div></details>" +
-      '<details class="more" id="addbox"' + (S.addOpen ? " open" : "") + "><summary>Add plants not in Aspire</summary>" +
+    el.innerHTML = '<details class="sub" id="listbox"' + (S.listOpen ? " open" : "") + '><summary>Choose services</summary><p class="note" style="margin:2px 0 4px">Tick the services that should show their plant or item list.</p><div class="secs">' + choices + "</div>" +
+      '<details class="sub" id="addbox"' + (S.addOpen ? " open" : "") + "><summary>Add plants not in Aspire</summary>" +
       (S.adds.length ? '<ul class="addl">' + S.adds.map(function (a) {
         return "<li><span><b>" + esc(a.name) + "</b> \u00b7 " + esc(+Number(a.qty).toFixed(2)) + " " + esc(a.unit) + "<small>" + esc(a.service_name) + "</small></span>" + '<button type="button" class="btn small quiet" data-rmadd="' + esc(a.id) + '" aria-label="Remove ' + esc(a.name) + '">Remove</button></li>';
       }).join("") + "</ul>" : "") +
@@ -235,7 +235,7 @@
       '<div class="fld"><label for="a-name">Plant and size</label><input id="a-name" placeholder="e.g. Annabelle Hydrangea - #3 Container" autocomplete="off"></div>' +
       '<div class="grid g2"><div class="fld"><label for="a-qty">Quantity</label><input id="a-qty" inputmode="decimal" value="1"></div><div class="fld"><label for="a-unit">Unit</label><input id="a-unit" value="Each"></div></div>' +
       '<button class="btn go" type="submit">Add to the list</button>' +
-      '<p class="note">Saved with this proposal. Prices come only from Aspire, so make sure the service price covers anything you add here.</p></form></details>';
+      '<p class="note">Saved with this proposal. Prices come only from Aspire, so make sure the service price covers anything you add here.</p></form></details></details>';
     var box = $("#addbox"); box.addEventListener("toggle", function () { S.addOpen = box.open; });
     var lb = $("#listbox"); lb.addEventListener("toggle", function () { S.listOpen = lb.open; });
     $("#addf").addEventListener("submit", async function (e) {
@@ -284,7 +284,7 @@
       return '<label><input type="checkbox" data-sec="' + x[0] + '"' + (S.on[x[0]] ? " checked" : "") + "><span>" + x[1] + (none ? "<small>Nothing in Aspire for this one</small>" : x[2] ? "<small>" + x[2] + "</small>" : "") + "</span></label>";
     };
     var extras = MORE[S.type] || [];
-    $("#secs").innerHTML = SECS[S.type].map(box).join("") +
+    $("#secs").innerHTML = SECS[S.type].map(function (x) { return box(x) + (x[0] === "itemlist" ? '<div id="adds"></div>' : ""); }).join("") +
       (extras.length ? '<details class="more" id="more"' + (S.moreOpen ? " open" : "") + "><summary>More sections</summary>" + extras.map(box).join("") +
         (S.on.note ? '<div class="fld" style="margin-top:10px"><label for="note">Your note</label><textarea id="note" rows="3" placeholder="e.g. Thanks for the quick turnaround on approvals, Bob.">' + esc(S.note) + "</textarea><p class=\"help\">Prints on this copy only. Not saved with the client setup.</p></div>" : "") +
         "</details>" : "");
