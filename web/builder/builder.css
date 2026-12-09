@@ -136,7 +136,8 @@ ul.addl small{display:block;font-size:12px;color:var(--faint)}
 .diag td,.diag th{padding:4px 8px 4px 0}
 
 /* Choose services: nested under Plant & item list */
-#adds{margin:-2px 0 4px 28px;border-left:2px solid var(--line);padding-left:12px}
+#adds,.nest{margin:-2px 0 4px 28px;border-left:2px solid var(--line);padding-left:12px}
+.nest:empty{display:none}
 #adds:empty{display:none}
 details.sub summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-weight:700;font-size:13.5px;color:var(--dew);list-style:none}
 details.sub summary::-webkit-details-marker{display:none}
@@ -146,7 +147,8 @@ details.sub .secs label{min-height:38px;font-size:14px}
 details.sub details.sub{margin-top:6px;border-top:1px solid var(--line)}
 
 /* Choose services: nested under Plant & item list */
-#adds{margin:-2px 0 4px 28px;border-left:2px solid var(--line);padding-left:12px}
+#adds,.nest{margin:-2px 0 4px 28px;border-left:2px solid var(--line);padding-left:12px}
+.nest:empty{display:none}
 #adds:empty{display:none}
 details.sub summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-weight:700;font-size:13.5px;color:var(--dew);list-style:none}
 details.sub summary::-webkit-details-marker{display:none}

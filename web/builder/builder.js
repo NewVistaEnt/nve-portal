@@ -147,6 +147,10 @@
   function onChange(e) {
     if (e.target.id === "note") return;
     if (e.target.dataset && e.target.dataset.list) return setList(e.target.dataset.list, e.target.checked);
+    if (e.target.dataset && e.target.dataset.term !== undefined) {
+      var t = termSections().filter(function (x) { return x.head; })[+e.target.dataset.term];
+      if (t) return setList("t:" + t.head, e.target.checked);
+    }
     var k = e.target.dataset && e.target.dataset.sec;
     if (k) { S.on[k] = e.target.checked; render(); }
   }
@@ -213,6 +217,17 @@
         ((r.raw && r.raw.itemErrors && r.raw.itemErrors.length) ? '<p style="color:#B4502E">Aspire errors: ' + esc(r.raw.itemErrors.slice(0, 4).join(" | ")) + "</p>" : "") + "</div>" +
         '<details class="raw"><summary>Aspire’s raw fields for this ' + esc(S.type) + " (admins only)</summary><pre>" + esc(JSON.stringify(r.raw, null, 2)) + "</pre></details>";
     } catch (e) { box.innerHTML = '<p class="bad" style="max-width:816px;margin:0 auto 12px">' + esc(e.message) + "</p>"; }
+  }
+
+  function termsPanel() {
+    var el = $("#tchoose"); if (!el) return;
+    if (!S.doc || S.type !== "proposal" || !S.on.terms) { el.innerHTML = ""; return; }
+    var secs = termSections().filter(function (t) { return t.head; });
+    if (!secs.length) { el.innerHTML = ""; return; }
+    el.innerHTML = '<details class="sub" id="tbox"' + (S.termOpen ? " open" : "") + "><summary>Choose sections</summary>" +
+      '<p class="note" style="margin:2px 0 4px">Tick the terms this proposal needs.</p><div class="secs">' +
+      secs.map(function (t, i) { return '<label><input type="checkbox" data-term="' + i + '"' + (termOn(t.head) ? " checked" : "") + "><span>" + esc(t.head) + "</span></label>"; }).join("") + "</div></details>";
+    var tb = $("#tbox"); tb.addEventListener("toggle", function () { S.termOpen = tb.open; });
   }
 
   // Plants or items that aren't on the Aspire estimate (saved with this proposal, no prices).
@@ -284,12 +299,13 @@
       return '<label><input type="checkbox" data-sec="' + x[0] + '"' + (S.on[x[0]] ? " checked" : "") + "><span>" + x[1] + (none ? "<small>Nothing in Aspire for this one</small>" : x[2] ? "<small>" + x[2] + "</small>" : "") + "</span></label>";
     };
     var extras = MORE[S.type] || [];
-    $("#secs").innerHTML = SECS[S.type].map(function (x) { return box(x) + (x[0] === "itemlist" ? '<div id="adds"></div>' : ""); }).join("") +
+    $("#secs").innerHTML = SECS[S.type].map(function (x) { return box(x) + (x[0] === "itemlist" ? '<div id="adds"></div>' : "") + (x[0] === "terms" ? '<div id="tchoose" class="nest"></div>' : ""); }).join("") +
       (extras.length ? '<details class="more" id="more"' + (S.moreOpen ? " open" : "") + "><summary>More sections</summary>" + extras.map(box).join("") +
         (S.on.note ? '<div class="fld" style="margin-top:10px"><label for="note">Your note</label><textarea id="note" rows="3" placeholder="e.g. Thanks for the quick turnaround on approvals, Bob.">' + esc(S.note) + "</textarea><p class=\"help\">Prints on this copy only. Not saved with the client setup.</p></div>" : "") +
         "</details>" : "");
     var more = $("#more"); if (more) more.addEventListener("toggle", function () { S.moreOpen = more.open; });
     addsPanel();
+    termsPanel();
     var who = d ? (d.client.name || "this client") : "";
     $("#preset").innerHTML = !d ? "<b>Saved client setups</b>Load a document to see or save this client’s setup."
       : "<b>" + (S.preset ? "Using " + esc(who) + "’s saved setup" : "No saved setup for " + esc(who)) + "</b>" +
@@ -367,7 +383,7 @@
       (d.description ? '<div class="rich">' + safeHtml(d.description) + "</div>" : "") +
       groups +
       (on.totals ? '<div class="tot" style="margin-top:26px;border-top:1px solid #cfcbc4;padding-top:10px"><div><span>Subtotal</span><span>' + money(d.subtotal) + "</span></div><div><span>Estimated tax</span><span>" + money(d.tax) + '</span></div><div class="due"><span>Total</span><span>' + money(d.total) + "</span></div></div>" : "") + optional +
-      (on.terms && terms ? '<div class="terms">' + wording(terms) + "</div>" : "") +
+      (on.terms && terms ? '<div class="terms">' + wording(chosenTerms()) + "</div>" : "") +
       (on.sig ? '<div class="sigblock terms"><h4>Acceptance of Proposal</h4><p>By signing below, the Client accepts this proposal, including the scope, price and terms above.</p><div class="sig"><div><div class="ln"></div>' + esc(rep.name || "") + "<br>" + esc(b.legal) + '<br><br>Date</div><div><div class="ln"></div>' + esc(place) + "<br><br><br>Date</div></div></div>" : "") +
       '<div class="foot">' + esc(b.legal) + " · " + esc(String(b.addr).replace("\n", " · ")) + " · " + esc(b.phone) + " · " + esc(b.web) + "</div></div>";
     return out;
@@ -379,6 +395,26 @@
     if (Object.prototype.hasOwnProperty.call(S.lists, k)) return Boolean(S.lists[k]);
     return /plant/i.test(svc.name);
   }
+  // Terms split into sections at each "## " heading. Choices are saved per proposal, like the lists.
+  function termSections() {
+    var out = [], cur = { head: "", body: [] };
+    String(terms || "").split(/\r?\n/).forEach(function (l) {
+      if (/^## /.test(l.trim())) { if (cur.head || cur.body.join("").trim()) out.push(cur); cur = { head: l.trim().slice(3).trim(), body: [l] }; }
+      else cur.body.push(l);
+    });
+    if (cur.head || cur.body.join("").trim()) out.push(cur);
+    return out;
+  }
+  function termOn(head) {
+    var k = "t:" + head;
+    if (Object.prototype.hasOwnProperty.call(S.lists, k)) return Boolean(S.lists[k]);
+    if (/plant/i.test(head)) return Boolean(S.doc && S.doc.services.some(function (x) { return /plant|sod|seed|lawn|tree|shrub/i.test(x.name); }));
+    return true;
+  }
+  function chosenTerms() {
+    return termSections().filter(function (t) { return !t.head || termOn(t.head); }).map(function (t) { return t.body.join("\n"); }).join("\n");
+  }
+
   async function setList(id, on) {
     S.lists[String(id)] = on; render();
     var r = await sb.from("doc_opp_settings").upsert({ opportunity_id: S.doc.id, lists: S.lists, updated_by: me.name, updated_at: new Date().toISOString() });
