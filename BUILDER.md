@@ -1,0 +1,47 @@
+# Document Builder
+
+One place to make proposals and invoices from Aspire data, in a corporate (black and white) or residential (brand color) look, with only the sections a client wants. It replaces building a new Aspire template every time someone needs a variation.
+
+**Address:** `/builder/` on the staff site (same sign-in as Admin; any active staff member can use it).
+
+## How it works
+
+1. Pick **Invoice** or **Proposal**, type the number from Aspire, press **Load**.
+2. The brand (logo, legal name, phone, AR email, colors) comes from the job's **Aspire branch**.
+3. Choose **Corporate** or **Residential**, tick the sections you want.
+4. **Save for this client** remembers the look and sections for that billing company or contact. The next person who builds that client's document starts there.
+5. **Print or save as PDF.** In the print window choose "Save as PDF" to attach it to an email.
+
+Admins also get **Wording** (edit the proposal intro and terms; every new proposal uses it right away) and **Show Aspire fields** (the raw Aspire data behind the document, for checking).
+
+## Files
+
+| Part | Where |
+|---|---|
+| Page | `web/builder/` (`index.html`, `builder.js`, `builder.css`, default `terms.txt`) |
+| Aspire lookup | `supabase/functions/doc-builder/index.ts` (read-only, staff only) |
+| Saved client setups, wording, brands | `supabase/migrations/20261209000000_doc_builder.sql` → table `doc_presets`, settings `doc_brands`, `doc_intro`, `doc_terms` |
+| Logos | `web/assets/logo/` (`nv-horizontal.svg`, `ge.png`, `dlc.png`) |
+
+## Turning it on (about 10 minutes)
+
+1. **Database:** Supabase → SQL Editor → paste `supabase/migrations/20261209000000_doc_builder.sql` → Run. Safe to run twice.
+2. **Merge the pull request.** The existing GitHub Actions publish the page and deploy the `doc-builder` function (uses the `SUPABASE_ACCESS_TOKEN` and `SUPABASE_PROJECT_REF` repo secrets you already have). Aspire uses the same `ASPIRE_CLIENT_ID` / `ASPIRE_SECRET` secrets as the portal; nothing new to add.
+3. **First live check (admin):** open `/builder/`, load a proposal you know well (e.g. 5354) and an invoice (e.g. 9499). Compare against Aspire's PDF. Then press **Show Aspire fields**.
+
+## If a number or field comes up blank
+
+Aspire's API field names are matched in one place: the `pick(...)` lists in `supabase/functions/doc-builder/index.ts`. Press **Show Aspire fields**, find the field that holds the value (for example the PO number or the item quantity), and add its name to the matching `pick(...)` list. Things to confirm on the first run:
+
+* **Proposal date, sales rep, proposal description** (`ProposedDate`, `SalesRepContactName`, `ProposalDescription1`).
+* **Service price, description, optional flag** on `OpportunityServices`; **item name, quantity, unit, rate, amount** on `OpportunityServiceItems`.
+* **Invoice:** due date, amount remaining, payment terms, PO number, tax (`InvoiceTaxes`), and how much of each job is billed (`InvoiceRevenues`).
+* **Bill-to address** on `Contacts` (office vs billing address fields).
+
+Invoice line items only show amounts when the invoice bills the whole job. For progress or partial billing, the builder lists the services without amounts so nothing on the page disagrees with what was billed.
+
+## Not yet
+
+* Work orders and statements (marked "Next phase" in the page).
+* Sending from the builder and e-signature. For now: save as PDF and email it.
+* Marking a proposal Won in Aspire: Aspire's API doesn't offer that yet; do it in Aspire.
