@@ -137,7 +137,11 @@ async function proposal(number: number, debug: boolean) {
 }
 
 async function invoice(number: number, debug: boolean) {
-  const inv = (await aspireGet<Row>("Invoices", { filter: `InvoiceNumber eq ${number}`, expand: "InvoiceOpportunities", top: 1 }))[0];
+  // Some Aspire accounts don't allow $expand on Invoices; fall back to a plain lookup.
+  let invRows: Row[];
+  try { invRows = await aspireGet<Row>("Invoices", { filter: `InvoiceNumber eq ${number}`, expand: "InvoiceOpportunities", top: 1 }); }
+  catch (e) { console.warn("Invoices with expand failed, retrying without", String(e)); invRows = await aspireGet<Row>("Invoices", { filter: `InvoiceNumber eq ${number}`, top: 1 }); }
+  const inv = invRows[0];
   if (!inv) return null;
   const invId = n(inv.InvoiceID);
   const links = (inv.InvoiceOpportunities as Row[] | undefined) ?? [];
@@ -211,6 +215,8 @@ Deno.serve(async (req) => {
     return json(req, doc);
   } catch (e) {
     console.error("doc-builder", b.kind, number, e);
-    return fail(req, "Couldn't reach Aspire just now. Try again in a minute.", 502);
+    // Admins see Aspire's actual reply so a field or permission problem can be fixed quickly.
+    const detail = me.role === "admin" ? ` (Aspire said: ${String((e as Error)?.message ?? e).slice(0, 300)})` : "";
+    return fail(req, `Couldn't load that ${b.kind} from Aspire.${detail}`, 502);
   }
 });
