@@ -58,13 +58,22 @@ async function propertyBlock(propertyId: unknown) {
   return { row: p, lines: [s(pick(p, "PropertyName")), ...address(p, "Property")].filter(Boolean) };
 }
 
-async function contactBlock(contactId: unknown, fallbackName = "") {
-  if (!contactId) return { row: null, key: "", name: fallbackName, company: "", email: "", phone: "", lines: fallbackName ? [fallbackName] : [] };
+async function contactBlock(contactId: unknown, fallbackName = "", fallback: (Row | null)[] = []) {
+  if (!contactId) {
+    let addr: string[] = [];
+    for (const f of fallback) for (const pre of ["Billing", "OpportunityBilling", "InvoiceBilling"]) { if (!addr.length) addr = address(f, pre); }
+    return { row: null, key: "", name: fallbackName, company: "", email: "", phone: "", lines: [fallbackName, ...addr].filter(Boolean) };
+  }
   const c = await one("Contacts", `ContactID eq ${n(contactId)}`).catch(() => null);
   const name = [s(pick(c, "FirstName")), s(pick(c, "LastName"))].filter(Boolean).join(" ") || fallbackName;
   const company = s(pick(c, "CompanyName"));
   const companyId = pick(c, "CompanyID");
-  const addr = address(c, "Office").length ? address(c, "Office") : address(c, "Billing").length ? address(c, "Billing") : address(c, "");
+  // Aspire usually keeps the billing street address on the job or invoice, not the contact.
+  const tries: [Row | null, string][] = [];
+  for (const f of fallback) for (const pre of ["Billing", "OpportunityBilling", "InvoiceBilling", "BillingContact"]) tries.push([f, pre]);
+  tries.push([c, "Billing"], [c, "Office"], [c, ""], [c, "Mailing"]);
+  let addr: string[] = [];
+  for (const [r, pre] of tries) { const a = address(r, pre); if (a.length) { addr = a; break; } }
   return {
     row: c,
     key: companyId ? `company:${companyId}` : `contact:${contactId}`,
@@ -127,7 +136,7 @@ async function proposal(number: number, debug: boolean) {
   const oppId = n(o.OpportunityID);
   const [prop, bill, svc] = await Promise.all([
     propertyBlock(o.PropertyID),
-    contactBlock(o.BillingContactID, s(o.BillingContactName)),
+    contactBlock(o.BillingContactID, s(o.BillingContactName), [o]),
     services(oppId),
   ]);
   const subtotal = svc.list.filter((x) => !x.optional).reduce((a, x) => a + x.amount, 0) || n(pick(o, "EstimatedDollars", "OpportunityEstimatedDollars"));
@@ -195,7 +204,7 @@ async function invoice(number: number, debug: boolean) {
   const first = opps[0] ?? null;
   const [prop, bill] = await Promise.all([
     propertyBlock(pick(inv, "PropertyID") ?? pick(first, "PropertyID")),
-    contactBlock(pick(inv, "BillingContactID") ?? pick(first, "BillingContactID"), s(pick(first, "BillingContactName"))),
+    contactBlock(pick(inv, "BillingContactID") ?? pick(first, "BillingContactID"), s(pick(first, "BillingContactName")), [inv, first]),
   ]);
   const tax = taxes.reduce((a, t) => a + n(pick(t, "TaxAmount", "Amount", "InvoiceTaxAmount")), 0);
   const taxLines = taxes.map((t) => ({ name: s(pick(t, "TaxJurisdictionName", "TaxEntityName", "TaxName", "TaxDescription")) || "Sales tax", amount: n(pick(t, "TaxAmount", "Amount", "InvoiceTaxAmount")) })).filter((t) => t.amount);

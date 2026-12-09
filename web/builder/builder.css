@@ -221,3 +221,7 @@ ul.addl li{font-size:13px}
 .note{font-size:12px}
 .types button,.styles button{font-weight:500}
 .types button[aria-pressed="true"],.styles button[aria-pressed="true"]{font-weight:700}
+
+/* Address blocks: billing on the left, property pinned to the right edge so it lines up with the logo and number above */
+.grid2{grid-template-columns:minmax(0,1fr) auto;column-gap:40px}
+.grid2>div:last-child{min-width:230px;max-width:300px}
