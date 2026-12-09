@@ -156,3 +156,12 @@ details.sub summary::after{content:"\25BE";margin-left:6px;font-size:11px;transi
 details.sub:not([open]) summary::after{transform:rotate(-90deg)}
 details.sub .secs label{min-height:38px;font-size:14px}
 details.sub details.sub{margin-top:6px;border-top:1px solid var(--line)}
+
+/* Section rows with a green expand button */
+.secs .srow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.secs .srow label{flex:1;border-bottom:0}
+.exp{flex:none;width:28px;height:28px;border-radius:50%;border:1.5px solid var(--seedling);background:transparent;color:var(--seedling);font:700 17px/1 var(--f-display);display:grid;place-items:center;cursor:pointer;padding:0}
+.exp[aria-expanded="true"]{background:var(--seedling);color:#fff}
+.exp:hover{background:var(--seedling-wash)}
+.exp[aria-expanded="true"]:hover{background:var(--seedling)}
+#adds,.nest{border-bottom:1px solid var(--line);padding-bottom:6px}

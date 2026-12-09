@@ -135,6 +135,8 @@
     if (e.target.id === "save") savePreset();
     if (e.target.id === "clear") clearPreset();
     if (e.target.id === "rawbtn") showRaw();
+    var ex = e.target.closest("[data-exp]");
+    if (ex) { S[ex.dataset.exp] = !S[ex.dataset.exp]; controls(); var nb = $('[data-exp="' + ex.dataset.exp + '"]'); if (nb) nb.focus(); }
     var rm = e.target.closest("[data-rmadd]");
     if (rm) {
       var id = rm.dataset.rmadd;
@@ -221,26 +223,24 @@
 
   function termsPanel() {
     var el = $("#tchoose"); if (!el) return;
-    if (!S.doc || S.type !== "proposal" || !S.on.terms) { el.innerHTML = ""; return; }
+    if (!S.doc || S.type !== "proposal" || !S.on.terms || !S.termOpen) { el.innerHTML = ""; return; }
     var secs = termSections().filter(function (t) { return t.head; });
     if (!secs.length) { el.innerHTML = ""; return; }
-    el.innerHTML = '<details class="sub" id="tbox"' + (S.termOpen ? " open" : "") + "><summary>Choose sections</summary>" +
-      '<p class="note" style="margin:2px 0 4px">Tick the terms this proposal needs.</p><div class="secs">' +
-      secs.map(function (t, i) { return '<label><input type="checkbox" data-term="' + i + '"' + (termOn(t.head) ? " checked" : "") + "><span>" + esc(t.head) + "</span></label>"; }).join("") + "</div></details>";
-    var tb = $("#tbox"); tb.addEventListener("toggle", function () { S.termOpen = tb.open; });
+    el.innerHTML = '<p class="note" style="margin:6px 0 2px">Include these terms:</p><div class="secs">' +
+      secs.map(function (t, i) { return '<label><input type="checkbox" data-term="' + i + '"' + (termOn(t.head) ? " checked" : "") + "><span>" + esc(t.head) + "</span></label>"; }).join("") + "</div>";
   }
 
   // Plants or items that aren't on the Aspire estimate (saved with this proposal, no prices).
   function addsPanel() {
     var el = $("#adds"), d = S.doc;
     if (!el) return;
-    if (!d || S.type === "invoice" || !S.on.itemlist || !d.services.length) { el.innerHTML = ""; return; }
+    if (!d || S.type === "invoice" || !S.on.itemlist || !d.services.length || !S.listOpen) { el.innerHTML = ""; return; }
     var svcs = d.services, guess = svcs.find(function (x) { return /plant/i.test(x.name); }) || svcs[0];
     var choices = svcs.map(function (x) {
       var n = listItems(x).length;
       return '<label><input type="checkbox" data-list="' + esc(x.id) + '"' + (listOn(x) ? " checked" : "") + "><span>" + esc(x.name) + "<small>" + (n ? n + (n === 1 ? " item" : " items") : "No items in Aspire") + "</small></span></label>";
     }).join("");
-    el.innerHTML = '<details class="sub" id="listbox"' + (S.listOpen ? " open" : "") + '><summary>Choose services</summary><p class="note" style="margin:2px 0 4px">Tick the services that should show their plant or item list.</p><div class="secs">' + choices + "</div>" +
+    el.innerHTML = '<p class="note" style="margin:6px 0 2px">Show a list for:</p><div class="secs">' + choices + "</div>" +
       '<details class="sub" id="addbox"' + (S.addOpen ? " open" : "") + "><summary>Add plants not in Aspire</summary>" +
       (S.adds.length ? '<ul class="addl">' + S.adds.map(function (a) {
         return "<li><span><b>" + esc(a.name) + "</b> \u00b7 " + esc(+Number(a.qty).toFixed(2)) + " " + esc(a.unit) + "<small>" + esc(a.service_name) + "</small></span>" + '<button type="button" class="btn small quiet" data-rmadd="' + esc(a.id) + '" aria-label="Remove ' + esc(a.name) + '">Remove</button></li>';
@@ -250,9 +250,8 @@
       '<div class="fld"><label for="a-name">Plant and size</label><input id="a-name" placeholder="e.g. Annabelle Hydrangea - #3 Container" autocomplete="off"></div>' +
       '<div class="grid g2"><div class="fld"><label for="a-qty">Quantity</label><input id="a-qty" inputmode="decimal" value="1"></div><div class="fld"><label for="a-unit">Unit</label><input id="a-unit" value="Each"></div></div>' +
       '<button class="btn go" type="submit">Add to the list</button>' +
-      '<p class="note">Saved with this proposal. Prices come only from Aspire, so make sure the service price covers anything you add here.</p></form></details></details>';
+      '<p class="note">Saved with this proposal. Prices come only from Aspire, so make sure the service price covers anything you add here.</p></form></details>';
     var box = $("#addbox"); box.addEventListener("toggle", function () { S.addOpen = box.open; });
-    var lb = $("#listbox"); lb.addEventListener("toggle", function () { S.listOpen = lb.open; });
     $("#addf").addEventListener("submit", async function (e) {
       e.preventDefault();
       var name = $("#a-name").value.trim(), qty = parseFloat($("#a-qty").value) || 1, unit = $("#a-unit").value.trim() || "Each", sid = $("#a-svc").value;
@@ -296,7 +295,11 @@
     $("#styles").innerHTML = STYLES.map(function (s) { return '<button type="button" data-style="' + s[0] + '" aria-pressed="' + (S.style === s[0]) + '">' + s[1] + "<small>" + s[2] + "</small></button>"; }).join("");
     var box = function (x) {
       var none = d && !has(x[0], d);
-      return '<label><input type="checkbox" data-sec="' + x[0] + '"' + (S.on[x[0]] ? " checked" : "") + "><span>" + x[1] + (none ? "<small>Nothing in Aspire for this one</small>" : x[2] ? "<small>" + x[2] + "</small>" : "") + "</span></label>";
+      var lab = '<label><input type="checkbox" data-sec="' + x[0] + '"' + (S.on[x[0]] ? " checked" : "") + "><span>" + x[1] + (none ? "<small>Nothing in Aspire for this one</small>" : x[2] ? "<small>" + x[2] + "</small>" : "") + "</span></label>";
+      var key = x[0] === "itemlist" ? "listOpen" : x[0] === "terms" && S.type === "proposal" ? "termOpen" : "";
+      if (!key || !d || !S.on[x[0]]) return '<div class="srow">' + lab + "</div>";
+      var open = Boolean(S[key]);
+      return '<div class="srow">' + lab + '<button type="button" class="exp" data-exp="' + key + '" aria-expanded="' + open + '" aria-label="' + (open ? "Hide" : "Show") + " " + esc(x[1]) + ' options">' + (open ? "\u2212" : "+") + "</button></div>";
     };
     var extras = MORE[S.type] || [];
     $("#secs").innerHTML = SECS[S.type].map(function (x) { return box(x) + (x[0] === "itemlist" ? '<div id="adds"></div>' : "") + (x[0] === "terms" ? '<div id="tchoose" class="nest"></div>' : ""); }).join("") +
