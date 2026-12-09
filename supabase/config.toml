@@ -17,3 +17,6 @@ verify_jwt = false
 
 [functions.message-contact]
 verify_jwt = false
+
+[functions.doc-builder]
+verify_jwt = false
