@@ -1,0 +1,8 @@
+# This repository is public. Household data never goes in it.
+*.csv
+*.xlsx
+*.json
+*.sql
+*.kml
+*.txt
+Mail House/

@@ -7,6 +7,8 @@ Two tools that sit beside Aspire so staff keep working the way they're trained:
 
 * **Document Builder** (`web/builder/`) makes proposals and invoices from Aspire data in a corporate or residential look, with the sections each client wants, and remembers each client's setup. See [BUILDER.md](BUILDER.md).
 
+* **Yard Check** (`web/yard-check/`) prepares each book-mailer drop: rate every household's yard from the air, then download the printer's mail list. Names and addresses live in Supabase, never in this repository. See [YARD-CHECK.md](YARD-CHECK.md). The list scripts are in `tools/target-list/`.
+
 **Setup:** see [SETUP.md](SETUP.md).
 
 ## How it's built
