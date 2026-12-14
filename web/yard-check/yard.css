@@ -37,6 +37,8 @@
 .yc-tag.let{color:var(--pine);border-color:currentColor}
 .yc-tag.ctrl{color:var(--dew);border-color:currentColor}
 .yc-tag.bench{color:var(--sand);border-color:currentColor}
+.yc-tag.aer-D{color:var(--blossom);border-color:currentColor;font-weight:700}
+.yc-tag.aer-O{color:var(--seedling);border-color:currentColor}
 .yc-tag.sale{color:var(--dew);border-color:currentColor;font-weight:700}
 .yc-links{display:flex;gap:6px;flex-wrap:wrap}
 .yc-links a{font-size:13px;font-weight:700;color:var(--ink);text-decoration:none;border:1px solid var(--line2);border-radius:999px;padding:6px 12px}
