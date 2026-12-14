@@ -18,6 +18,7 @@
   var code = function (h) { return h.drop_no * 100 + LDIG[h.letter]; };
   var view = function () { return location.hash === "#build" ? "build" : "check"; };
   var rev = function (id) { return R[id] || {}; };
+  var AER = { D: "looks done", O: "opportunity", U: "can't tell" }, AER_ORDER = { D: 0, U: 1, "": 2, O: 3 };
   var verdict = function (id) { return rev(id).verdict || ""; };
   var cls = function (r) { return "yc-card" + (r.verdict ? " v-" + r.verdict : "") + (r.listing ? " listed" : ""); };
 
@@ -31,10 +32,10 @@
       "</div></header>" +
       '<main class="wrap yc">' +
       '<section id="v-check" class="yc-sec"><div class="yc-intro"><h1 id="title"></h1>' +
-      "<p>Open the aerial view, tick what you see, then rate it. About 30 seconds a house. <b>Good</b> and <b>Mid</b> get the book. <b>Low</b> means the yard already looks done, so the book goes to someone else. Mark houses <b>for sale or pending</b> and they wait for the new owner. <b>Bench</b> houses are next in line to fill open spots; check them if the drop has Lows. Control households (no book) get checked too, so both groups stay comparable.</p>" +
+      "<p>Open the aerial view, tick what you see, then rate it. About 30 seconds a house. <b>Good</b> and <b>Mid</b> get the book. <b>Low</b> means the yard already looks done, so the book goes to someone else. Mark houses <b>for sale or pending</b> and they wait for the new owner. <b>Bench</b> houses are next in line to fill open spots; check them if the drop has Lows. Control households (no book) get checked too, so both groups stay comparable. The <b>Aerial</b> tag is a first read from state aerial photos: houses that look done come first, so check those closely; ones that look like an opportunity usually just need a quick glance.</p>" +
       '<div class="yc-tally" id="tally"></div></div>' +
       '<div class="yc-chips" role="group" aria-label="Show">' +
-      [["todo", "Not checked yet"], ["all", "All"], ["good", "Good"], ["mid", "Mid"], ["low", "Low"], ["unsure", "Can't tell"], ["listed", "For sale / pending"], ["bench", "Bench"]]
+      [["todo", "Not checked yet"], ["all", "All"], ["good", "Good"], ["mid", "Mid"], ["low", "Low"], ["unsure", "Can't tell"], ["listed", "For sale / pending"], ["bench", "Bench"], ["aD", "Aerial: looks done"], ["aU", "Aerial: can't tell"], ["aO", "Aerial: opportunity"]]
         .map(function (c) { return '<button type="button" data-f="' + c[0] + '" aria-pressed="' + (c[0] === "todo") + '">' + c[1] + "</button>"; }).join("") +
       '</div><p class="yc-status" id="status" role="status"></p><div class="yc-list" id="list"></div>' +
       '<button class="btn" id="more" type="button" hidden style="align-self:center">Show 40 more</button></section>' +
@@ -101,6 +102,7 @@
       r.listing ? el("span", { class: "yc-tag sale", text: LST[r.listing] + ": hold for new owner" }) : null,
       h.role === 2 ? el("span", { class: "yc-tag bench", text: "Bench, next in line" }) : null,
       h.role === 0 ? el("span", { class: "yc-tag ctrl", text: "Control, no book" }) : null,
+      AER[h.aerial] ? el("span", { class: "yc-tag aer-" + h.aerial, text: "Aerial: " + AER[h.aerial] }) : null,
       el("span", { class: "yc-tag let", text: LET[h.letter] }),
       h.near_street ? el("span", { class: "yc-tag", text: "Near our job on " + h.near_street }) : null);
     var meta = el("div", { class: "yc-meta" }, el("span", { text: h.community }), el("span", { text: "Value " + k$(h.value) }), el("span", { text: "Est. project " + k$(h.est_project) }),
@@ -158,8 +160,10 @@
       if (filter === "all") return true;
       if (filter === "todo") return h.role !== 2 && !(r.verdict || r.listing);
       if (filter === "listed") return !!r.listing;
+      if (filter.charAt(0) === "a") return h.role !== 2 && h.aerial === filter.charAt(1);
       return r.verdict === filter;
     });
+    if (filter === "todo") f.sort(function (a, b) { var o = function (h) { var v = AER_ORDER[h.aerial || ""]; return v === undefined ? 2 : v; }; return o(a) - o(b); });
     if (!f.length) { list.append(el("div", { class: "yc-empty", text: filter === "todo" ? "Every house in Drop " + cur + " has been checked. Head to step 2 to build the mail list." : "Nothing here yet." })); $("#more").hidden = true; return; }
     f.slice(0, shown).forEach(function (h) { list.append(card(h)); });
     $("#more").hidden = f.length <= shown;
