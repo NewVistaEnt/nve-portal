@@ -25,6 +25,15 @@ for r in allr.itertuples(index=False):
     hid=re.sub(r'[^A-Za-z0-9]+','-',f'{site}-{z}').strip('-')[:120]
     if hid in seen: seen[hid]+=1; hid=f'{hid}-{seen[hid]}'
     else: seen[hid]=1
+    # The county writes "No Suffix" when a street has no Dr/Rd/Ln. The id keeps it (so saved ratings
+    # still match); the address people see doesn't. If the owner lives there, their mailing address
+    # has the real street name and zip, so use that.
+    if re.search(r'\bno suffix\b', site, re.I):
+        ms = re.sub(r'\s+', ' ', s(r.mail_street)).strip()
+        if ms.split(' ')[:1] == site.split(' ')[:1] and s(r.mail_state).strip().upper() == 'OH':
+            site = ms.title(); z = z or s(r.mail_zip).split('.')[0][:5]
+        else:
+            site = re.sub(r'\s*\bno suffix\b', '', site, flags=re.I).strip()
     role={'MAIL':1,'HOLD':0,'BENCH':2}[r.holdout]
     num=lambda v:int(v) if pd.notna(v) and v else 0
     rows.append([hid,int(r.drop),L[r.letter],role,site,s(r.community),z,num(r.value),num(r.est_project),num(r.sqft),num(r.built),num(r.score),s(r.nearest_nv_street),
